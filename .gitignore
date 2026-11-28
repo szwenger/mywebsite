@@ -21,3 +21,6 @@ public/thumbs/
 
 # IDE settings
 .idea/
+
+# phone smoke test screenshots (npm run test:phone)
+.phone-shots/

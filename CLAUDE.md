@@ -13,6 +13,7 @@ npm ci          # install
 npm run dev     # dev server
 npm run build   # prebuild fetches videos, then astro build into dist/
 npm test        # node:test; the build tests read dist/, so build first
+npm run test:phone  # every built page in headless Chrome as a 360 px phone: overflow, console errors, external requests, tap targets (screenshots in .phone-shots/)
 ```
 
 Run `npm run build && npm test` before every commit.
