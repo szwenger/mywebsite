@@ -90,7 +90,8 @@ async function test(url) {
     const p = d.params;
     if (d.method === 'Page.loadEventFired') loaded();
     else if (d.method === 'Network.requestWillBeSent') { if (!p.request.url.startsWith(ORIGIN) && !/^(data|blob):/.test(p.request.url)) problems.push('external request ' + p.request.url.slice(0, 80)); }
-    else if (d.method === 'Network.responseReceived') { if (p.response.status >= 400 && p.response.url.startsWith(ORIGIN)) problems.push(`HTTP ${p.response.status} ${p.response.url.slice(ORIGIN.length)}`); }
+    // favicon.ico: Chrome asks for it on its own, the pages declare their icons
+    else if (d.method === 'Network.responseReceived') { if (p.response.status >= 400 && p.response.url.startsWith(ORIGIN) && !p.response.url.endsWith('/favicon.ico')) problems.push(`HTTP ${p.response.status} ${p.response.url.slice(ORIGIN.length)}`); }
     else if (d.method === 'Runtime.consoleAPICalled') { if (p.type === 'error') problems.push('console.error ' + p.args.map((a) => a.value ?? a.description).join(' ').slice(0, 120)); }
     else if (d.method === 'Runtime.exceptionThrown') problems.push('exception ' + (p.exceptionDetails.exception?.description ?? p.exceptionDetails.text).split('\n')[0].slice(0, 120));
   });
