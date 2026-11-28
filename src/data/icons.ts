@@ -44,5 +44,22 @@ export const icons = {
   next: '<path d="m9.5 6 6 6-6 6"/>',
   home: '<path d="M4 11 12 4.5 20 11M6 9.5V19.5h4.5v-5h3v5H18V9.5"/>',
   square: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 12h6M12 9v6"/>',
+  // PDF tool tabs (one per id in tools/pdf/strings.ts TABS)
+  pdf_organize: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M14 17h6M17.5 14.5 20 17l-2.5 2.5"/>',
+  pdf_split: '<path d="M6 10.5V4h12v6.5M6 13.5V20h12v-6.5M3 12h2M9 12h2M13 12h2M19 12h2"/>',
+  pdf_arrange: '<path d="M7 20V4M7 20l-3-3M7 20l3-3M17 4v16M17 4l-3 3M17 4l3 3"/>',
+  pdf_compress: '<path d="M12 3v6M9 6.5l3 3 3-3M12 21v-6M9 17.5l3-3 3 3M4 12h16"/>',
+  pdf_convert: '<path d="M5 9a7 7 0 0 1 12-3l2 2M19 4v4h-4M19 15a7 7 0 0 1-12 3l-2-2M5 20v-4h4"/>',
+  pdf_number: '<path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h15M3.5 15h15"/>',
+  pdf_watermark: '<path d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.3 6-10.5 6-10.5z"/>',
+  pdf_edit: '<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/>',
+  pdf_sign: '<path d="M3 16c3-8 5-10 6-8s-2 7 0 7 3-5 5-5 1 3 3 3 2-1 4-3M3 20.5h18"/>',
+  pdf_redact: '<path d="M4 5.5h16M4 18.5h10"/><rect x="4" y="9.5" width="16" height="5" rx="1.2" fill="currentColor"/>',
+  pdf_crop: '<path d="M7 3v14h14M3 7h14v14"/>',
+  pdf_nup: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M12 3.5v17M4 12h16"/>',
+  pdf_forms: '<rect x="4" y="3.5" width="5" height="5" rx="1"/><path d="M12 6h8"/><rect x="4" y="12.5" width="16" height="7" rx="1.5"/><path d="M7 16h5"/>',
+  pdf_protect: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/>',
+  pdf_info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.01"/>',
+  pdf_mix: '<rect x="3.5" y="3.5" width="11" height="13" rx="1.8"/><rect x="9.5" y="7.5" width="11" height="13" rx="1.8"/>',
 } as const;
 export type IconName = keyof typeof icons;
