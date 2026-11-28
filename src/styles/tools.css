@@ -10,6 +10,11 @@
 .tl input:not([type='checkbox'], [type='radio'], [type='color'], [type='range'], [type='file']), .tl textarea, .tl select {
   width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--fg); font: inherit; font-size: .95rem;
 }
+/* Fields answer the pointer, and the pane you are working in lights its edge. */
+.tl input, .tl textarea, .tl select { transition: border-color .2s var(--ease), background-color .2s var(--ease); }
+@media (hover: hover) { .tl input:not([type='checkbox'], [type='radio'], [type='color'], [type='range'], [type='file']):hover, .tl textarea:hover, .tl select:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); } }
+.tl .pane { transition: border-color .3s var(--ease), box-shadow .3s var(--ease); }
+.tl .pane:focus-within { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--lift); }
 .tl textarea, .tl pre, .tl .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace; font-size: .86rem; line-height: 1.5; }
 .tl textarea { resize: vertical; min-height: 12rem; tab-size: 2; }
 .tl input[type='range'] { width: 100%; accent-color: var(--accent-strong); }

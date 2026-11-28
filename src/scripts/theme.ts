@@ -49,8 +49,12 @@ function apply(next: 'dark' | 'light'): void {
 function reveal(next: 'dark' | 'light', x: number, y: number): void {
   const size = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) / 0.3;
   ink().then((mask) => {
-    document.documentElement.style.setProperty('--ink', mask);
-    return document.startViewTransition(() => apply(next)).ready;
+    const root = document.documentElement;
+    root.style.setProperty('--ink', mask);
+    root.classList.add('ink'); // scopes the blot rules in global.css to this transition
+    const vt = document.startViewTransition(() => apply(next));
+    vt.finished.finally(() => root.classList.remove('ink'));
+    return vt.ready;
   }).then(() => {
     document.documentElement.animate(
       { maskSize: ['0px', `${size}px`], maskPosition: [`${x}px ${y}px`, `${x - size / 2}px ${y - size / 2}px`] },

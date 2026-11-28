@@ -18,6 +18,6 @@ test('stage-beam background: fixed, behind the content, never catches clicks, an
 
 test('stage-beam background is switched off for print and for reduced motion', () => {
   const c = css();
-  assert.match(c, /@media print\s*\{\s*body::?before\s*\{\s*display:\s*none/);
+  assert.match(c, /@media print\s*\{\s*body::?before,\s*body::?after\s*\{\s*display:\s*none/);
   assert.match(c, /prefers-reduced-motion:\s*reduce\)\s*\{\s*\*,\s*(?:\*::before|:before),\s*(?:\*::after|:after)\s*\{[^}]*animation:\s*none/);
 });

@@ -45,6 +45,8 @@ const items = [['blog', 'navBlog', 'blog'], ['videos', 'navVideos', 'videos'], [
   import { initTheme } from '../scripts/theme';
   initTheme();
   import '../scripts/langroll';
+  import { initFx } from '../scripts/fx';
+  initFx();
 
   // Language menu: native <details>, closed by an outside click or Escape.
   const menu = document.querySelector<HTMLDetailsElement>('.langmenu');
@@ -54,14 +56,21 @@ const items = [['blog', 'navBlog', 'blog'], ['videos', 'navVideos', 'videos'], [
   });
 </script>
 <style>
-  .site-head { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
-  .bar { display: flex; align-items: center; gap: 28px; min-height: 64px; }
+  /* Fixed header. At the top it is almost invisible; once you scroll it settles: tighter, frosted, with a hairline. */
+  .site-head { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 40%, transparent); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); border-bottom: 1px solid transparent; transition: background-color .35s var(--ease), border-color .35s var(--ease), box-shadow .35s var(--ease); }
+  .site-head[data-scrolled] { background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); border-bottom-color: var(--line); box-shadow: 0 10px 30px -18px rgb(0 0 0 / .6); }
+  .bar { display: flex; align-items: center; gap: 28px; min-height: 64px; } /* same height scrolled or not: a page change swaps the two states, and a size change would make the text jump mid-fade */
+  .brand img { transition: transform .5s var(--ease); }
+  @media (hover: hover) { .brand:hover img { transform: rotate(-8deg) scale(1.08); } }
   .brand { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; font: 600 1.05rem/1 var(--display); letter-spacing: -.01em; }
   .brand img { width: 30px; height: 30px; }
   nav { flex: 1; }
-  ul { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
-  nav a { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm); text-decoration: none; color: var(--muted); font-weight: 500; font-size: .95rem; white-space: nowrap; transition: color .15s, background-color .15s; }
-  nav a:hover { color: var(--fg); background: var(--surface); }
+  ul { position: relative; display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  /* sliding highlight, placed by scripts/fx.ts */
+  nav :global(.nav-mark) { position: absolute; left: 0; top: 0; bottom: 0; z-index: 0; border-radius: var(--radius-sm); background: var(--surface-2); pointer-events: none; transition: translate .45s var(--ease), width .45s var(--ease), opacity .25s; }
+  nav a { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm); text-decoration: none; color: var(--muted); font-weight: 500; font-size: .95rem; white-space: nowrap; transition: color .15s, background-color .15s; }
+  nav a:hover { color: var(--fg); }
+  nav:not(:has(.nav-mark)) a:hover { background: var(--surface); }
   nav a[aria-current='page'] { color: var(--fg); box-shadow: inset 0 -2px 0 var(--accent); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
   nav a :global(.icon) { flex: none; opacity: .75; }
   nav a[aria-current='page'] :global(.icon), nav a:hover :global(.icon) { opacity: 1; color: var(--accent-ink, var(--accent)); }
