@@ -1,0 +1,150 @@
+---
+// A small drawn scene for a tool card on the tools overview. Static at rest; on a mouse hover over the card (.feat) one part moves.
+// Colours come from the theme tokens, so the scenes follow light and dark. Slugs without a scene render nothing.
+interface Props { slug: string }
+const { slug } = Astro.props;
+
+// QR scene: 17 x 17 modules with real-looking finder squares, the rest a fixed pseudo-random fill (same on every build).
+const N = 17, C = 6;
+const finder = (x: number, y: number) => [[0, 0], [N - 7, 0], [0, N - 7]].some(([fx, fy]) => x >= fx - 1 && x <= fx + 7 && y >= fy - 1 && y <= fy + 7);
+const finderOn = (x: number, y: number) => [[0, 0], [N - 7, 0], [0, N - 7]].some(([fx, fy]) => {
+  const dx = x - fx, dy = y - fy;
+  if (dx < 0 || dx > 6 || dy < 0 || dy > 6) return false;
+  return dx === 0 || dx === 6 || dy === 0 || dy === 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4);
+});
+let seed = 7;
+const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+let qr = '';
+if (slug === 'qr') for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (finder(x, y) ? finderOn(x, y) : rnd() < 0.48) qr += `M${x * C} ${y * C}h${C}v${C}h-${C}z`;
+---
+{slug === 'qr' && (
+  <svg class="art qr" viewBox="0 0 320 140" aria-hidden="true" focusable="false">
+    <rect class="field" x="24" y="40" width="132" height="32" rx="9" />
+    <path class="ink" d="M38 56h66" />
+    <rect class="solid" x="24" y="86" width="68" height="26" rx="13" />
+    <g transform="translate(186 19)">
+      <path class="mod" d={qr} />
+      <rect class="scan" x="-6" y="0" width="114" height="3" rx="1.5" />
+    </g>
+  </svg>
+)}
+{slug === 'pdf' && (
+  <svg class="art pdf" viewBox="0 0 320 140" aria-hidden="true" focusable="false">
+    {[['p1', 'a'], ['p2', 'b'], ['p3', 'c']].map(([cls]) => (
+      <g class={`page ${cls}`}>
+        <rect class="sheet" x="117" y="14" width="86" height="112" rx="8" />
+        <path class="ink" d="M131 38h40M131 52h58M131 66h50" />
+        {cls === 'p3' && <rect class="solid" x="131" y="82" width="58" height="30" rx="5" />}
+      </g>
+    ))}
+  </svg>
+)}
+{slug === 'image' && (
+  <svg class="art image" viewBox="0 0 320 140" aria-hidden="true" focusable="false">
+    <defs>
+      <clipPath id="ta-clip"><rect x="30" y="38" width="96" height="84" rx="10" /></clipPath>
+    </defs>
+    {[0, 164].map((dx) => (
+      <g class={dx ? 'target' : 'source'}>
+        <g clip-path="url(#ta-clip)" transform={`translate(${dx} 0)`}>
+          <rect class="bg" x="30" y="38" width="96" height="84" />
+          <circle class="sun" cx="58" cy="60" r="7" />
+          <path class="hill" d="M30 122 66 82l20 22 16-16 24 34" />
+        </g>
+        <rect class="frame" x={30 + dx} y="38" width="96" height="84" rx="10" />
+      </g>
+    ))}
+    <path class="flow" d="M136 80h46M174 72l8 8-8 8" />
+    <rect class="pill" x="30" y="12" width="46" height="18" rx="9" />
+    <text class="tag" x="53" y="25" text-anchor="middle">HEIC</text>
+    <rect class="pill on" x="194" y="12" width="40" height="18" rx="9" />
+    <text class="tag on" x="214" y="25" text-anchor="middle">JPG</text>
+  </svg>
+)}
+{slug === 'presenter' && (
+  <svg class="art presenter" viewBox="0 0 320 140" aria-hidden="true" focusable="false">
+    <rect class="field big" x="34" y="20" width="170" height="100" rx="9" />
+    <path class="ink" d="M52 44h76" />
+    <path class="dim" d="M52 62h108M52 76h90" />
+    <g class="bars"><rect class="solid" x="160" y="92" width="10" height="14" rx="2" /><rect class="solid" x="176" y="84" width="10" height="22" rx="2" /><rect class="solid" x="192" y="74" width="10" height="32" rx="2" /></g>
+    <circle class="laser" cx="96" cy="94" r="5" />
+    <rect class="field" x="222" y="20" width="64" height="40" rx="6" />
+    <path class="dim" d="M232 34h30M232 44h22" />
+    <circle class="dial" cx="254" cy="94" r="20" />
+    <path class="prog" d="M254 74a20 20 0 1 1-19.02 13.8" />
+  </svg>
+)}
+{slug === 'vram' && (
+  <svg class="art vram" viewBox="0 0 320 140" aria-hidden="true" focusable="false">
+    <path class="dim" d="M80 30v-10M110 30v-10M140 30v-10M170 30v-10M200 30v-10M230 30v-10M80 110v10M110 110v10M140 110v10M170 110v10M200 110v10M230 110v10" />
+    <rect class="field big" x="44" y="30" width="232" height="80" rx="10" />
+    <text class="tag" x="58" y="50">24 GB</text>
+    <rect class="slot" x="58" y="62" width="204" height="30" rx="7" />
+    <rect class="kv" x="154" y="62" width="44" height="30" />
+    <rect class="solid w" x="58" y="62" width="96" height="30" rx="7" />
+  </svg>
+)}
+{slug === 'tz' && (
+  <svg class="art tz" viewBox="0 0 320 140" aria-hidden="true" focusable="false">
+    {[88, 232].map((cx, i) => (
+      <g class={`clock c${i}`}>
+        <circle class="face" cx={cx} cy="70" r="40" />
+        <path class="dim" d={`M${cx} 34v5M${cx} 101v5M${cx - 36} 70h5M${cx + 31} 70h5`} />
+        <path class="ink hh" d={`M${cx} 70V50`} style={`transform-origin:${cx}px 70px; transform: rotate(${i ? 100 : 280}deg)`} />
+        <path class="ink mh" d={`M${cx} 70V44`} style={`transform-origin:${cx}px 70px; transform: rotate(${i ? 270 : 90}deg)`} />
+        <circle class="hub" cx={cx} cy="70" r="3" />
+      </g>
+    ))}
+    <path class="dim link" d="M132 70h14M174 70h14" />
+    <rect class="pill on" x="146" y="60" width="28" height="20" rx="10" />
+    <text class="tag on" x="160" y="74" text-anchor="middle">+6</text>
+  </svg>
+)}
+<style>
+  .art { display: block; width: 100%; height: 100%; }
+  .art :where(.field, .face, .sheet, .slot) { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  .art .big, .art .sheet { fill: var(--surface); stroke: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+  .art .ink { fill: none; stroke: var(--accent-ink); stroke-width: 3; stroke-linecap: round; }
+  .art .dim { fill: none; stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+  .art .solid { fill: var(--accent-strong); }
+  .art .mod { fill: var(--accent-ink); }
+  .art .scan { fill: var(--accent); opacity: 0; }
+  .art .tag { fill: var(--muted); font: 600 10px/1 var(--font); letter-spacing: .04em; }
+  .art .tag.on { fill: #fff; }
+  .art .pill { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  .art .pill.on { fill: var(--accent-strong); stroke: none; }
+  .art .frame { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .art .target .frame { stroke: var(--accent); }
+  .art .bg { fill: var(--surface); }
+  .art .sun { fill: var(--spark); }
+  .art .hill { fill: var(--surface-2); stroke: var(--accent-ink); stroke-width: 2; stroke-linejoin: round; }
+  .art .flow { fill: none; stroke: var(--accent-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 5 7; }
+  .art .laser { fill: var(--spark); }
+  .art .dial { fill: none; stroke: var(--line); stroke-width: 4; }
+  .art .prog { fill: none; stroke: var(--accent-ink); stroke-width: 4; stroke-linecap: round; }
+  .art .kv { fill: var(--accent-ink); opacity: .75; }
+  .art .hub { fill: var(--accent-ink); }
+
+  .pdf .page { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .5s var(--ease); }
+  .pdf .p1 { transform: rotate(7deg); }
+  .pdf .p3 { transform: rotate(-7deg); }
+  .image .target { transition: opacity .3s; }
+  .vram .kv, .vram .w { transform-box: fill-box; transform-origin: 0 50%; transition: transform .6s var(--ease); }
+  .presenter .laser { transition: transform .7s var(--ease); }
+  .presenter .prog { stroke-dasharray: 80 200; transition: stroke-dasharray .8s var(--ease); }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :global(.feat:hover) .qr .scan { animation: scan 1.7s ease-in-out infinite alternate; }
+    :global(.feat:hover) .pdf .p1 { transform: rotate(15deg) translateX(6px); }
+    :global(.feat:hover) .pdf .p3 { transform: rotate(-15deg) translateX(-6px); }
+    :global(.feat:hover) .image .flow { animation: flow .7s linear infinite; }
+    :global(.feat:hover) .vram .kv { transform: scaleX(1.9); }
+    :global(.feat:hover) .presenter .laser { transform: translate(78px, -28px); }
+    :global(.feat:hover) .presenter .prog { stroke-dasharray: 112 200; }
+    :global(.feat:hover) .tz .mh { animation: tick 4s linear infinite; }
+    :global(.feat:hover) .tz .hh { animation: tick 48s linear infinite; }
+  }
+  @keyframes scan { from { opacity: 1; transform: translateY(0); } to { opacity: 1; transform: translateY(100px); } }
+  @keyframes flow { to { stroke-dashoffset: -12; } }
+  @keyframes tick { to { rotate: 360deg; } }
+</style>
