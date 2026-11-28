@@ -21,6 +21,8 @@ const themed = post.cover ? themedFiles(post.cover) : null;
 </a>
 <style>
   .post { overflow: hidden; }
+  /* The global .tv-stack is height:100% for the lead card; in a stretched grid card that would fill the whole card and push the text out. */
+  .post .tv-stack { height: auto; }
   .post img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--line); }
   .body { padding: 18px 22px 22px; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
