@@ -16,4 +16,6 @@ test('the header logo decodes synchronously', () => {
   const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
   const img = html.match(/<a class="brand"[^>]*><img[^>]*>/)[0];
   assert.match(img, /decoding="sync"/);
+  // inlined, so it needs no request of its own
+  assert.match(img, /src="data:image\/webp;base64,/);
 });

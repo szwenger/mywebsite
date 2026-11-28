@@ -1,6 +1,6 @@
 ---
-import { Image } from 'astro:assets';
-import logo from '../assets/logo.png';
+// 60 px webp made from assets/logo.png, inlined as a data URI so the mark is in the first paint instead of arriving as a second request.
+import logo from '../assets/logo-60.webp?inline';
 import Icon from './Icon.astro';
 import { LANGS, localize, path, t, type Lang } from '../i18n/ui';
 interface Props { lang: Lang; current?: string; alternates?: Record<Lang, string> }
@@ -11,7 +11,7 @@ const items = [['blog', 'navBlog', 'blog'], ['videos', 'navVideos', 'videos'], [
 <header class="site-head">
   <div class="wrap bar">
     <a class="brand" href={path(lang, '/')} aria-label="Galuin">
-      <Image src={logo} alt="" width={30} height={30} densities={[1, 2]} loading="eager" decoding="sync" fetchpriority="high" />
+      <img src={logo} alt="" width="30" height="30" decoding="sync" />
       <span aria-hidden="true">aluin</span>
     </a>
     <nav aria-label={t(lang, 'navLabel')}>
