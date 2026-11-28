@@ -10,16 +10,25 @@ test('every featured tool has a drawn scene in ToolArt', () => {
   for (const slug of featured) assert.ok(art.includes(`slug === '${slug}'`), `no scene for ${slug}`);
 });
 
-test('the overview shows the start-here row with one art card per featured tool, in every language', () => {
+test('every featured tool sits once, as an art card, in its own category group, in every language', () => {
   for (const dir of ['', 'de/', 'ru/']) {
     const html = readFileSync(`dist/${dir}tools/index.html`, 'utf8');
-    assert.match(html, /data-shelf/, `${dir} shelf`);
+    assert.doesNotMatch(html, /data-shelf/, `${dir} no separate start row`);
     assert.equal((html.match(/class="[^"]*\bfeat\b/g) ?? []).length, featured.length, `${dir} cards`);
-    assert.equal((html.match(/<svg[^>]*class="[^"]*\bart\b/g) ?? []).length, featured.length, `${dir} scenes`);
+    assert.equal((html.match(/<svg[^>]*class="[^"]*\bscene\b/g) ?? []).length, featured.length, `${dir} scenes`);
+    for (const slug of featured) assert.equal((html.match(new RegExp(`href="[^"]*/tools/${slug}/"`, 'g')) ?? []).length, 1, `${dir} ${slug} once`);
   }
 });
 
-test('the start-here row hides while a search or filter is active', () => {
-  const js = readFileSync(new URL('../src/scripts/toolsearch.ts', import.meta.url), 'utf8');
-  assert.match(js, /shelf\.hidden = !!q\.trim\(\) \|\| !!cat/);
+test('an art card keeps the search data, so filters and counts treat it like any other card', () => {
+  const page = readFileSync(new URL('../src/pages/[...lang]/tools/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /class="card feat"[^>]*\{\.\.\.data\(tool\)\}/);
+});
+
+test('the scene cannot take part in sizing its card (percentage heights inside an auto-height box looped on iOS)', () => {
+  const art = readFileSync(new URL('../src/components/ToolArt.astro', import.meta.url), 'utf8');
+  assert.match(art, /\.scene \{ position: absolute; inset: 0;/);
+  const page = readFileSync(new URL('../src/pages/[...lang]/tools/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /\.feat \.art \{ position: relative; flex: none; aspect-ratio/);
+  assert.doesNotMatch(page, /\.feat \{[^}]*height: 100%/);
 });

@@ -8,7 +8,6 @@ if (input) {
   const cards = [...document.querySelectorAll<HTMLElement>('[data-hay]')];
   const groups = [...document.querySelectorAll<HTMLElement>('[data-group]')];
   const empty = document.querySelector<HTMLElement>('[data-ts-empty]')!;
-  const shelf = document.querySelector<HTMLElement>('[data-shelf]'); // the "start here" row: only while nothing is searched or filtered
   const chips = [...document.querySelectorAll<HTMLAnchorElement>('[data-chip]')];
   const list = (v?: string) => (v ?? '').split(' ').filter(Boolean);
   const known = new Set(chips.map((c) => c.dataset.chip!).filter(Boolean));
@@ -38,7 +37,6 @@ if (input) {
       ch.toggleAttribute('data-zero', n === 0);
       if (id === cat) ch.setAttribute('aria-current', 'true'); else ch.removeAttribute('aria-current');
     }
-    if (shelf) shelf.hidden = !!q.trim() || !!cat;
     empty.hidden = shown > 0;
     count.hidden = !q.trim();
     count.textContent = `${shown}/${cards.length}`;

@@ -507,6 +507,7 @@ export const tools: Tool[] = [
   {
     slug: 'typing',
     cat: 'text',
+    featured: true,
     tags: 'typing trainer speed test wpm keyboard touch typing levels practice tippen tastatur schreiben клавиатура печать скорость',
     icon: 'M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M7 14h10',
     name: { en: 'Typing trainer', de: 'Tipptrainer', ru: 'Клавиатурный тренажёр' },

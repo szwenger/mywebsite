@@ -563,8 +563,7 @@ test('every tool in tools.ts has a page per language, a title, and one card on i
   for (const [lang, f] of Object.entries(PAGES)) {
     const dir = f.replace(/index\.html$/, '');
     const overview = read(`${dir}tools/index.html`);
-    // the "start here" row repeats the featured tools on purpose; the rule is one card per tool in its category group
-    const links = hrefs(mainOf(overview).replace(/<section class="shelf"[\s\S]*?<\/section>/, ''));
+    const links = hrefs(mainOf(overview));
     for (const t of tools) {
       assert.ok(t.name[lang] && t.blurb[lang], `${t.slug} has ${lang} text`);
       assert.ok(Object.keys(categories).includes(t.cat), `${t.slug} category`);
