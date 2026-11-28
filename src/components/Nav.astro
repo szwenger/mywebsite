@@ -11,7 +11,7 @@ const items = [['blog', 'navBlog', 'blog'], ['videos', 'navVideos', 'videos'], [
 <header class="site-head">
   <div class="wrap bar">
     <a class="brand" href={path(lang, '/')} aria-label="Galuin">
-      <Image src={logo} alt="" width={30} height={30} densities={[1, 2]} loading="eager" />
+      <Image src={logo} alt="" width={30} height={30} densities={[1, 2]} loading="eager" decoding="sync" fetchpriority="high" />
       <span aria-hidden="true">aluin</span>
     </a>
     <nav aria-label={t(lang, 'navLabel')}>
