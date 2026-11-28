@@ -175,7 +175,7 @@ const layers = layerMap as Record<string, string[]>;
     .panel h2, .d a, .d b { color: var(--fg); }
     .n, .d small { color: var(--muted); }
     .panel li { border-top-color: var(--line); }
-    .parts { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; margin-inline: calc(var(--gutter, 16px) * -1); padding-inline: var(--gutter, 16px); }
+    .parts { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter, 16px); padding-bottom: 6px; margin-inline: calc(var(--gutter, 16px) * -1); padding-inline: var(--gutter, 16px); }
     .part { flex: none; scroll-snap-align: start; padding: 10px 16px; }
   }
   @media (prefers-reduced-motion: reduce) {

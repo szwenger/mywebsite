@@ -48,6 +48,11 @@ const items = [['blog', 'navBlog', 'blog'], ['videos', 'navVideos', 'videos'], [
   import { initFx } from '../scripts/fx';
   initFx();
 
+  // Phones: the nav is a swipeable row; bring the current page's tab into view so it is not cut off (longer DE/RU labels).
+  const nav = document.querySelector<HTMLElement>('.site-head nav');
+  const cur = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (nav && cur) nav.scrollLeft = cur.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft - (nav.clientWidth - cur.offsetWidth) / 2;
+
   // Language menu: native <details>, closed by an outside click or Escape.
   const menu = document.querySelector<HTMLDetailsElement>('.langmenu');
   document.addEventListener('click', (e) => { if (menu?.open && !menu.contains(e.target as Node)) menu.open = false; });

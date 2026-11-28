@@ -19,3 +19,10 @@ test('the header logo decodes synchronously', () => {
   // inlined, so it needs no request of its own
   assert.match(img, /src="data:image\/webp;base64,/);
 });
+
+test('phone menu row scrolls to the current tab and the setup chips keep their left margin', () => {
+  const nav = readFileSync(new URL('../src/components/Nav.astro', import.meta.url), 'utf8');
+  assert.match(nav, /nav\.scrollLeft\s*=/);
+  const desk = readFileSync(new URL('../src/components/HardwareDesk.astro', import.meta.url), 'utf8');
+  assert.match(desk, /\.parts\s*\{[^}]*scroll-padding-inline/);
+});
