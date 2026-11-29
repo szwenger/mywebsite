@@ -1,5 +1,5 @@
 // Course tab: the lesson map, the intro card for new keys and the finger guide on the typing stage. Loaded when the Course tab is first opened.
-import { buildCourse, continueAt, lessonUnlocked, stepFor, unitStats, UNITS, type Lesson, type Step } from './course';
+import { AREAS, BENCH_KIND, buildCourse, continueAt, lessonUnlocked, placed, stepFor, unitStats, UNITS, type Lesson, type Step } from './course';
 import { handsSvg } from './hands';
 import type { Labels } from './charts';
 import type { Store } from './logic';
@@ -14,8 +14,6 @@ export interface CourseHost {
   lang: () => L;
   store: Store;
   start: (l: Lesson) => void;
-  /** the Unlock-all box changed store.all: save and redraw */
-  changed: () => void;
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -28,7 +26,7 @@ export function mountCourse(h: CourseHost) {
   const q = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel)!;
   const main = q('[data-course-main]'), map = q('[data-course-map]'), intro = q('[data-course-intro]'), body = q('[data-intro-body]');
   const goBtn = q<HTMLButtonElement>('[data-course-go]'), backBtn = q<HTMLButtonElement>('[data-course-back]');
-  const callBox = q<HTMLInputElement>('[name="call"]');
+  const benchSum = q('[data-bench-sum]');
 
   let lang = h.lang(), lessons = buildCourse(lang);
   const current = () => { const l = h.lang(); if (l !== lang) { lang = l; lessons = buildCourse(l); } return lessons; };
@@ -37,7 +35,9 @@ export function mountCourse(h: CourseHost) {
   function render() {
     closeIntro();
     const ls = current();
-    callBox.checked = store.all;
+    const got = AREAS.map((a) => store.bench[`${lang}.${a}`]);
+    benchSum.hidden = !got.some(Boolean);
+    benchSum.textContent = fill(s.benchSum, { parts: got.map((r, i) => (r ? `${s[`kind_${BENCH_KIND[i]}`]} ${r.wpm} ${s.wpm}` : '')).filter(Boolean).join(' · ') });
     const done = ls.every((l) => (store.course[l.id]?.stars ?? 0) >= 1);
     const frag: Node[] = [];
     if (done) frag.push(Object.assign(document.createElement('p'), { className: 'note good', textContent: s.courseDone }));
@@ -57,16 +57,16 @@ export function mountCourse(h: CourseHost) {
 
   function node(ls: Lesson[], l: Lesson) {
     const best = store.course[l.id];
-    const open = lessonUnlocked(ls, l.idx, store.course, store.all);
+    const open = lessonUnlocked(ls, l.idx, store.course, store.bench), pre = !best?.stars && placed(l, store.bench);
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `lv${best?.stars ? ' got' : ''}`;
+    b.className = `lv${best?.stars ? ' got' : ''}${pre ? ' pre' : ''}`;
     b.disabled = !open;
     b.dataset.lesson = l.id;
     const name = `${fill(s.lessonN, { n: l.n })} · ${s[`type_${l.type}`]}`;
     const prev = ls[l.idx - 1];
     const goal = fill(s.goal, { wpm: l.wpm, acc: l.acc });
-    b.dataset.tip = open ? `${name}\n${goal}${best ? `\n${fill(s.bestOf, { wpm: best.wpm, acc: best.acc })}` : ''}` : fill(s.lockedLesson, { n: prev ? (prev.unit === l.unit ? prev.n : `${prev.unit}.${prev.n}`) : '' });
+    b.dataset.tip = open ? `${name}\n${goal}${pre ? `\n${s.placedLesson}` : ''}${best ? `\n${fill(s.bestOf, { wpm: best.wpm, acc: best.acc })}` : ''}` : fill(s.lockedLesson, { n: prev ? (prev.unit === l.unit ? prev.n : `${prev.unit}.${prev.n}`) : '' });
     b.setAttribute('aria-label', `${name}, ${best?.stars ?? 0} / 3`);
     b.innerHTML = `<b>${l.n}</b><span class="st" aria-hidden="true">${stars(best?.stars ?? 0)}</span><small>${open ? `${best ? best.wpm : l.wpm} ${esc(s.wpm)}` : LOCK}</small><span class="ty">${esc(s[`type_${l.type}`])}</span>`;
     b.addEventListener('click', () => h.start(l));
@@ -74,10 +74,9 @@ export function mountCourse(h: CourseHost) {
   }
 
   q('[data-course-continue]').addEventListener('click', () => {
-    const ls = current(), l = ls[continueAt(ls, store.course, store.all)];
-    if (lessonUnlocked(ls, l.idx, store.course, store.all)) h.start(l);
+    const ls = current(), l = ls[continueAt(ls, store.course, store.bench)];
+    if (lessonUnlocked(ls, l.idx, store.course, store.bench)) h.start(l);
   });
-  callBox.addEventListener('change', () => { store.all = callBox.checked; h.changed(); });
 
   // ---- hands ----
   const figure = hands.querySelector<HTMLElement>('[data-hands-fig]')!;

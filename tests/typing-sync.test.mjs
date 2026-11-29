@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { emptyStore, record, exportJson } from '../src/tools/typing/logic.ts';
+import { emptyStore, record, recordBench, exportJson } from '../src/tools/typing/logic.ts';
 import { MAX_INFLATED, encodeSync, decodeSync, syncHash, syncPayloadOf, syncSupported } from '../src/tools/typing/sync.ts';
 
 const run = (t, withSeries = true) => ({
@@ -65,9 +65,9 @@ test('sync: hash helpers', () => {
 
 test('sync: exportJson of the same data is what the payload holds', async () => {
   const st = emptyStore();
-  st.all = true;
+  recordBench(st, 'en', 'words', 40, 95, 1);
   const back = await decodeSync(await encodeSync(st, 10));
-  assert.equal(back.all, true);
+  assert.deepEqual(back.bench, st.bench);
   assert.ok(exportJson(st).includes('galuin-typing'));
 });
 

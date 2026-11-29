@@ -1,6 +1,6 @@
-// Typing course: which finger types which key, the generated lessons in nine units, unlocking and lesson text. No DOM.
+// Typing course: which finger types which key, the generated lessons in eleven units, unlocking, the placement benchmark and lesson text. No DOM.
 import { ROWS, type L } from './words.ts';
-import { makeText, lettersText, rng, type Kind, type LevelBest } from './logic.ts';
+import { makeText, lettersText, rng, type Bench, type Kind, type LevelBest } from './logic.ts';
 
 // ---- fingers ----
 
@@ -61,8 +61,8 @@ export interface Lesson {
   words: number; secs: number; wpm: number; acc: number;
 }
 
-export const UNITS = 9;
-const ACC = [85, 90, 90, 92, 92, 92, 94, 94, 94];
+export const UNITS = 11;
+const ACC = [85, 90, 90, 92, 92, 92, 94, 94, 94, 96, 96];
 const alpha = (s: string) => [...s].filter((c) => /\p{L}/u.test(c)).join('');
 const at = (row: string, cols: number[]) => cols.map((i) => row[i] ?? '').join('');
 
@@ -134,10 +134,23 @@ export function buildCourse(lang: L): Lesson[] {
   add('review', 'sentences', 60);
   for (const s of [60, 90, 120]) add('test', 'sentences', 0, { secs: s });
 
+  // Speed and endurance: the goals go on from 40 to 85 wpm.
+  begin(10);
+  add('words', 'words', 50); add('words', 'long', 40);
+  add('test', 'words', 0, { secs: 15 }); add('test', 'words', 0, { secs: 20 });
+  add('words', 'words', 80); add('test', 'long', 0, { secs: 25 });
+  add('review', 'words', 100);
+  add('test', 'words', 0, { secs: 30 }); add('test', 'words', 0, { secs: 45 });
+
+  begin(11);
+  add('text', 'sentences', 80); add('text', 'sentences', 100);
+  for (const [k, s] of [['sentences', 60], ['words', 90], ['sentences', 120], ['words', 150], ['sentences', 180]] as [Kind, number][]) add('test', k, 0, { secs: s });
+
+  const core = out.filter((l) => l.unit <= 9).length;
   out.forEach((l, i) => {
     l.idx = i;
     l.id = `${lang}.u${l.unit}.${String(l.n).padStart(2, '0')}`;
-    l.wpm = Math.round(5 + 35 * i / (out.length - 1));
+    l.wpm = i < core ? Math.round(5 + 35 * i / (core - 1)) : Math.round(40 + 45 * (i - core + 1) / (out.length - core));
     l.acc = ACC[l.unit - 1];
   });
   return out;
@@ -150,16 +163,41 @@ export function lessonText(l: Lesson, lang: L, seed: number): string {
   return makeText(l.kind, lang, l.words, r).replace(/[—–]/g, '-'); // no key types a long dash
 }
 
+// ---- placement benchmark ----
+
+/** What a benchmark part measures: plain words, capitals and punctuation, numbers and symbols. */
+export type Area = 'words' | 'text' | 'num';
+export const AREAS: Area[] = ['words', 'text', 'num'];
+const AREA_OF: Area[] = ['words', 'words', 'words', 'text', 'text', 'num', 'num', 'words', 'text', 'words', 'text'];
+export const areaOf = (unit: number): Area => AREA_OF[unit - 1];
+export const BENCH_KIND: Kind[] = ['words', 'sentences', 'numbers'];
+export const BENCH_SECS = 30;
+
+/** Text for part `i` (0 to 2) of the benchmark, long enough for the countdown. */
+export function benchText(i: number, lang: L, seed: number) {
+  const kind = BENCH_KIND[i];
+  return { kind, secs: BENCH_SECS, text: makeText(kind, lang, BENCH_SECS * 4, rng(seed), 0).replace(/[—–]/g, '-') };
+}
+
+/** A lesson the benchmark of its language and area has already shown you can do. */
+export function placed(l: Lesson, bench: Record<string, Bench>): boolean {
+  const k = `${l.id.split('.', 1)[0]}.${areaOf(l.unit)}`;
+  return Object.hasOwn(bench, k) && bench[k].wpm >= l.wpm && bench[k].acc >= l.acc;
+}
+
 // ---- progress ----
 
 const starsOf = (course: Record<string, LevelBest>, l: Lesson) => (Object.hasOwn(course, l.id) ? course[l.id].stars : 0);
+/** Passed with a star, or placed by the benchmark. */
+const cleared = (course: Record<string, LevelBest>, bench: Record<string, Bench>, l: Lesson) => starsOf(course, l) >= 1 || placed(l, bench);
 
-export const lessonUnlocked = (lessons: Lesson[], idx: number, course: Record<string, LevelBest>, all: boolean) =>
-  all || idx === 0 || starsOf(course, lessons[idx - 1]) >= 1;
+/** Open when it is the first, the one before is cleared, or the benchmark already placed it. */
+export const lessonUnlocked = (lessons: Lesson[], idx: number, course: Record<string, LevelBest>, bench: Record<string, Bench>) =>
+  idx === 0 || cleared(course, bench, lessons[idx - 1]) || placed(lessons[idx], bench);
 
-/** The first lesson without a star, or the last one when everything is done. */
-export function continueAt(lessons: Lesson[], course: Record<string, LevelBest>, _all: boolean): number {
-  const i = lessons.findIndex((l) => starsOf(course, l) < 1);
+/** The first lesson that is not cleared, or the last one when everything is. */
+export function continueAt(lessons: Lesson[], course: Record<string, LevelBest>, bench: Record<string, Bench>): number {
+  const i = lessons.findIndex((l) => !cleared(course, bench, l));
   return i < 0 ? lessons.length - 1 : i;
 }
 

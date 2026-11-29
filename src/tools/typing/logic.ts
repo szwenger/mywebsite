@@ -1,4 +1,4 @@
-// Typing trainer: everything that is not DOM. Text generation, the 50 levels, the typing engine, scoring and the stored statistics.
+// Typing trainer: everything that is not DOM. Text generation, the typing engine, scoring and the stored statistics.
 import { ORDER, WORDS, SENTENCES, CODE, type L } from './words.ts';
 
 export type Kind = 'letters' | 'words' | 'long' | 'caps' | 'punct' | 'numbers' | 'sentences' | 'code';
@@ -88,59 +88,13 @@ export function makeText(kind: Kind, lang: L, words: number, r: () => number, le
   return out.join(' ');
 }
 
-// ---- levels ----
-
-export interface Level {
-  n: number;
-  tier: 1 | 2 | 3 | 4 | 5;
-  kind: Kind;
-  /** how many letters of the teaching order are in play (kind 'letters'), 0 = all */
-  letters: number;
-  words: number;
-  /** 0 = type the whole text, otherwise a countdown in seconds */
-  secs: number;
-  wpm: number;
-  acc: number;
-  /** what makes the level different, for the label */
-  tag: 'learn' | 'words' | 'symbols' | 'text' | 'precision' | 'sprint' | 'endurance';
-}
-
-const LETTER_STEPS = [6, 8, 10, 12, 14, 16, 18, 20, 23, 0];
-
-export function buildLevels(): Level[] {
-  const out: Level[] = [];
-  for (let n = 1; n <= 50; n++) {
-    const tier = (Math.ceil(n / 10)) as Level['tier'];
-    const i = (n - 1) % 10;
-    const wpm = Math.round(5 + 80 * Math.pow((n - 1) / 49, 1.5));
-    let acc = Math.round(88 + 10 * ((n - 1) / 49));
-    let lv: Omit<Level, 'n' | 'tier' | 'wpm' | 'acc'>;
-    if (tier === 1) lv = { kind: 'letters', letters: LETTER_STEPS[i], words: 14 + i * 2, secs: 0, tag: 'learn' };
-    else if (tier === 2) lv = i < 5 ? { kind: 'words', letters: 0, words: 20 + i * 5, secs: 0, tag: 'words' } : { kind: 'long', letters: 0, words: 20 + (i - 5) * 5, secs: 0, tag: 'words' };
-    else if (tier === 3) lv = i < 5 ? { kind: i < 2 ? 'caps' : 'punct', letters: 0, words: 25 + i * 5, secs: 0, tag: 'symbols' } : { kind: 'numbers', letters: 0, words: 25 + (i - 5) * 5, secs: 0, tag: 'symbols' };
-    else if (tier === 4) lv = i < 5 ? { kind: 'sentences', letters: 0, words: 40 + i * 10, secs: 0, tag: 'text' } : { kind: 'code', letters: 0, words: 30 + (i - 5) * 10, secs: 0, tag: 'text' };
-    else if (i < 3) { lv = { kind: 'punct', letters: 0, words: 40 + i * 10, secs: 0, tag: 'precision' }; acc = Math.min(100, acc + 2); }
-    else if (i < 6) lv = { kind: 'words', letters: 0, words: 150, secs: 15 + (i - 3) * 5, tag: 'sprint' };
-    else lv = { kind: i % 2 ? 'sentences' : 'words', letters: 0, words: (60 + (i - 6) * 30) * 4, secs: 60 + (i - 6) * 30, tag: 'endurance' };
-    out.push({ n, tier, wpm, acc, ...lv });
-  }
-  return out;
-}
-export const LEVELS = buildLevels();
-
 /** 0 to 3 stars: 1 reaches the goal (speed and accuracy), 2 and 3 need 20% and 40% more speed at the same accuracy. */
-export function starsFor(lv: Pick<Level, 'wpm' | 'acc'>, wpm: number, acc: number): 0 | 1 | 2 | 3 {
+export function starsFor(lv: { wpm: number; acc: number }, wpm: number, acc: number): 0 | 1 | 2 | 3 {
   if (acc < lv.acc || wpm < lv.wpm) return 0;
   return wpm >= lv.wpm * 1.4 ? 3 : wpm >= lv.wpm * 1.2 ? 2 : 1;
 }
 
 export interface LevelBest { stars: number; wpm: number; acc: number; tries: number }
-export const isUnlocked = (n: number, levels: Record<number, LevelBest>, all: boolean) => all || n === 1 || (levels[n - 1]?.stars ?? 0) >= 1;
-
-/** The text of a level, long enough for its countdown. */
-export function levelText(lv: Level, lang: L, seed: number) {
-  return makeText(lv.kind, lang, lv.words, rng(seed), lv.letters);
-}
 
 // ---- engine ----
 
@@ -203,21 +157,31 @@ export function summarize(e: Engine, ms: number): Summary {
 // ---- stored statistics ----
 
 export interface Run {
-  t: number; lang: L; mode: 'quick' | 'level' | 'course'; level?: number; lesson?: string; kind: Kind;
+  t: number; lang: L; mode: 'quick' | 'level' | 'course' | 'bench'; level?: number; lesson?: string; kind: Kind;
   secs: number; wpm: number; raw: number; acc: number; chars: number; errors: number; ms: number;
   net?: number[]; rawSeries?: number[]; errSeries?: number[];
 }
 export interface Store {
-  v: 2; runs: Run[]; levels: Record<number, LevelBest>; keys: Record<L, Record<string, Key>>; all: boolean;
+  v: 2; runs: Run[]; keys: Record<L, Record<string, Key>>;
+  /** the standalone levels of earlier versions: kept so backups lose nothing, no longer played */
+  levels: Record<number, LevelBest>;
   /** course lesson id to its best */
   course: Record<string, LevelBest>;
+  /** the "Find my level" benchmark, best result per `<lang>.<area>` */
+  bench: Record<string, Bench>;
   /** badge id to the time it was earned */
   badges: Record<string, number>;
   /** when progress was last saved outside the browser (export, backup file, sync link), 0 = never */
   lastBackup: number;
 }
 
-export const emptyStore = (): Store => ({ v: 2, runs: [], levels: {}, keys: { en: {}, de: {}, ru: {} }, all: false, course: {}, badges: {}, lastBackup: 0 });
+export const emptyStore = (): Store => ({ v: 2, runs: [], levels: {}, keys: { en: {}, de: {}, ru: {} }, course: {}, bench: {}, badges: {}, lastBackup: 0 });
+/** A benchmark part: speed and accuracy of one 30 second run, and when. */
+export interface Bench { wpm: number; acc: number; t: number }
+const BENCH_KEY = /^(en|de|ru)\.(words|text|num)$/;
+const validBench = (b: unknown): b is Bench => !!b && typeof b === 'object' && num((b as Bench).wpm, (b as Bench).acc, (b as Bench).t);
+/** Speed times accuracy: the benchmark result that opens more of the course wins. */
+export const benchBetter = (a: { wpm: number; acc: number }, b: { wpm: number; acc: number }) => a.wpm * a.acc > b.wpm * b.acc;
 const MAX_RUNS = 500, KEEP_SERIES = 30;
 
 const num = (...v: unknown[]) => v.every((x) => typeof x === 'number' && Number.isFinite(x));
@@ -232,8 +196,8 @@ export function sanitize(x: unknown): Store {
   if (Array.isArray(o.runs)) s.runs = o.runs.filter((r) => r && typeof r.t === 'number' && typeof r.wpm === 'number');
   if (o.levels && typeof o.levels === 'object') s.levels = o.levels;
   if (o.keys && typeof o.keys === 'object') for (const l of ['en', 'de', 'ru'] as L[]) if (o.keys[l]) s.keys[l] = o.keys[l];
-  s.all = o.all === true;
   if (o.course && typeof o.course === 'object') for (const [id, b] of Object.entries(o.course)) if (idOk(id) && validBest(b)) s.course[id] = b;
+  if (o.bench && typeof o.bench === 'object') for (const [k, b] of Object.entries(o.bench)) if (BENCH_KEY.test(k) && validBench(b)) s.bench[k] = b;
   if (o.badges && typeof o.badges === 'object') for (const [id, t] of Object.entries(o.badges)) if (idOk(id) && num(t)) s.badges[id] = t;
   if (num(o.lastBackup)) s.lastBackup = o.lastBackup as number;
   return s;
@@ -244,8 +208,8 @@ function trim(st: Store) {
   for (let i = 0; i < st.runs.length - KEEP_SERIES; i++) { const r = st.runs[i]; delete r.net; delete r.rawSeries; delete r.errSeries; }
 }
 
-/** Adds a finished run to the store: history (capped), key statistics and, for a level, its best. Returns the stars earned. */
-export function record(st: Store, run: Run, keys: Record<string, Key>, lv?: Level): number {
+/** Adds a finished run to the store: history (capped) and key statistics. */
+export function record(st: Store, run: Run, keys: Record<string, Key>): void {
   st.runs.push(run);
   trim(st);
   const into = st.keys[run.lang];
@@ -253,14 +217,14 @@ export function record(st: Store, run: Run, keys: Record<string, Key>, lv?: Leve
     const a = (into[c] ??= { n: 0, e: 0, ms: 0, mt: 0 });
     a.n += k.n; a.e += k.e; a.ms += k.ms; a.mt += k.mt;
   }
-  if (!lv) return 0;
-  const stars = starsFor(lv, run.wpm, run.acc);
-  const b = (st.levels[lv.n] ??= { stars: 0, wpm: 0, acc: 0, tries: 0 });
-  b.tries++;
-  b.stars = Math.max(b.stars, stars);
-  b.wpm = Math.max(b.wpm, run.wpm);
-  b.acc = Math.max(b.acc, run.acc);
-  return stars;
+}
+
+/** Keeps a benchmark part when it beats the stored one. Returns whether it did. */
+export function recordBench(st: Store, lang: L, area: string, wpm: number, acc: number, t: number): boolean {
+  const k = `${lang}.${area}`, old = st.bench[k];
+  if (old && !benchBetter({ wpm, acc }, old)) return false;
+  st.bench[k] = { wpm, acc, t };
+  return true;
 }
 
 /** The best of a course lesson after a finished run; returns the stars this run earned. */
@@ -367,9 +331,9 @@ export function merge(a: Store, b: Store): number {
     const m = (a.course[id] ??= { stars: 0, wpm: 0, acc: 0, tries: 0 });
     m.stars = Math.min(3, Math.max(m.stars, l.stars)); m.wpm = Math.max(m.wpm, l.wpm); m.acc = Math.max(m.acc, l.acc); m.tries = Math.max(m.tries, l.tries);
   }
+  for (const [k, r] of Object.entries(b.bench)) if (BENCH_KEY.test(k) && validBench(r) && (!a.bench[k] || benchBetter(r, a.bench[k]))) a.bench[k] = r;
   for (const [id, t] of Object.entries(b.badges)) if (idOk(id) && num(t)) a.badges[id] = id in a.badges ? Math.min(a.badges[id], t) : t;
   a.lastBackup = Math.max(a.lastBackup, b.lastBackup);
-  a.all = a.all || b.all;
   return added;
 }
 

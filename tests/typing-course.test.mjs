@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ROWS } from '../src/tools/typing/words.ts';
-import { stepFor, buildCourse, lessonText, lessonUnlocked, continueAt, unitStats, UNITS } from '../src/tools/typing/course.ts';
+import { stepFor, buildCourse, lessonText, lessonUnlocked, continueAt, unitStats, UNITS, AREAS, areaOf, placed, benchText } from '../src/tools/typing/course.ts';
 
 const LANGS = ['en', 'de', 'ru'];
 
@@ -49,7 +49,11 @@ test('no leakage: letter lessons only use keys taught so far, intro lessons show
 test('shape: count, ids, units, goals, timed lessons', () => {
   for (const lang of LANGS) {
     const ls = buildCourse(lang);
-    assert.ok(ls.length >= 90 && ls.length <= 130, `${lang} ${ls.length}`);
+    assert.ok(ls.length >= 105 && ls.length <= 130, `${lang} ${ls.length}`);
+    assert.equal(UNITS, 11);
+    assert.equal(ls[94].wpm, 40, 'the first nine units keep their goals');
+    assert.equal(ls[94].unit, 9);
+    assert.equal(ls.at(-1).wpm, 85);
     assert.equal(new Set(ls.map((l) => l.id)).size, ls.length);
     ls.forEach((l, i) => {
       assert.ok(l.id.startsWith(`${lang}.u`) && /^[\w.-]{1,40}$/.test(l.id), l.id);
@@ -70,21 +74,56 @@ test('shape: count, ids, units, goals, timed lessons', () => {
 test('unlock, continue and unit stats', () => {
   const ls = buildCourse('en');
   const star = (n, stars = 1) => ({ stars, wpm: 20, acc: 95, tries: 1 });
-  assert.equal(lessonUnlocked(ls, 0, {}, false), true);
-  assert.equal(lessonUnlocked(ls, 1, {}, false), false);
-  assert.equal(lessonUnlocked(ls, 1, { [ls[0].id]: star() }, false), true);
-  assert.equal(lessonUnlocked(ls, 1, {}, true), true);
+  assert.equal(lessonUnlocked(ls, 0, {}, {}), true);
+  assert.equal(lessonUnlocked(ls, 1, {}, {}), false);
+  assert.equal(lessonUnlocked(ls, 1, { [ls[0].id]: star() }, {}), true);
   const junk = { junk: star(), 'en.u9.99': star() };
-  assert.equal(lessonUnlocked(ls, 1, junk, false), false);
-  assert.equal(continueAt(ls, {}, false), 0);
-  assert.equal(continueAt(ls, junk, false), 0);
+  assert.equal(lessonUnlocked(ls, 1, junk, {}), false);
+  assert.equal(continueAt(ls, {}, {}), 0);
+  assert.equal(continueAt(ls, junk, {}), 0);
   const first5 = Object.fromEntries(ls.slice(0, 5).map((l) => [l.id, star()]));
-  assert.equal(continueAt(ls, first5, false), 5);
-  assert.equal(continueAt(ls, { [ls[0].id]: star(), [ls[2].id]: star() }, true), 1);
+  assert.equal(continueAt(ls, first5, {}), 5);
   const all = Object.fromEntries(ls.map((l) => [l.id, star(0, 3)]));
-  assert.equal(continueAt(ls, all, false), ls.length - 1);
+  assert.equal(continueAt(ls, all, {}), ls.length - 1);
   const u1 = ls.filter((l) => l.unit === 1);
   assert.deepEqual(unitStats(ls, { [ls[0].id]: star(0, 2), [ls[1].id]: star(0, 1), [ls[2].id]: { stars: 0, wpm: 1, acc: 1, tries: 3 } }, 1), { done: 2, total: u1.length, stars: 3 });
+});
+
+test('placement: a lesson is open without stars when the benchmark of its area meets its goal', () => {
+  assert.deepEqual(AREAS, ['words', 'text', 'num']);
+  const ls = buildCourse('en');
+  for (const l of ls) assert.ok(AREAS.includes(areaOf(l.unit)), `unit ${l.unit}`);
+  assert.deepEqual([1, 4, 6, 7, 9, 11].map(areaOf), ['words', 'text', 'num', 'num', 'text', 'text']);
+  const fast = { 'en.words': { wpm: 60, acc: 97, t: 1 } };
+  const open = ls.filter((l) => placed(l, fast));
+  assert.ok(open.length > 20);
+  assert.ok(open.every((l) => areaOf(l.unit) === 'words' && l.wpm <= 60 && l.acc <= 97));
+  assert.ok(!placed(ls[0], {}) && !placed(ls[0], { 'de.words': fast['en.words'] }), 'other language and no result place nothing');
+  assert.ok(!placed(ls[0], { 'en.words': { wpm: 60, acc: 70, t: 1 } }), 'sloppy typing places nothing');
+  // open lessons are a prefix inside the area, and the first lesson after them unlocks without a star
+  const idx = open.map((l) => l.idx);
+  assert.ok(ls.filter((l) => areaOf(l.unit) === 'words' && l.idx <= idx.at(-1)).every((l) => placed(l, fast)));
+  assert.equal(lessonUnlocked(ls, 5, {}, fast), true);
+  assert.equal(lessonUnlocked(ls, ls.find((l) => areaOf(l.unit) === 'text').idx, {}, {}), false);
+  // continue picks the first lesson that is neither starred nor placed
+  const all = { 'en.words': { wpm: 90, acc: 100, t: 1 }, 'en.text': { wpm: 90, acc: 100, t: 1 }, 'en.num': { wpm: 90, acc: 100, t: 1 } };
+  assert.equal(continueAt(ls, {}, all), ls.length - 1);
+  const stepped = continueAt(ls, {}, fast);
+  assert.ok(!placed(ls[stepped], fast) && ls.slice(0, stepped).every((l) => placed(l, fast)));
+  assert.equal(lessonUnlocked(ls, stepped, {}, fast), true);
+  // another language is separate
+  assert.equal(placed(buildCourse('de')[0], fast), false);
+});
+
+test('benchmark text: three 30 second parts with text for the whole countdown', () => {
+  for (const lang of LANGS) for (const [i, area] of AREAS.entries()) {
+    const { kind, secs, text } = benchText(i, lang, 1);
+    assert.equal(secs, 30);
+    assert.ok(text.split(' ').length >= secs * 4, `${lang} ${area}`);
+    if (area === 'text') assert.ok(/[A-ZА-ЯÄÖÜ]/.test(text) && /[.,]/.test(text), `${lang} text has capitals and punctuation`);
+    if (area === 'num') assert.ok(/\d/.test(text), `${lang} num has digits`);
+    assert.ok(kind);
+  }
 });
 
 test('the hand guide draws ten fingers once each, escapes its label and loads nothing', async () => {
@@ -100,13 +139,13 @@ test('the hand guide draws ten fingers once each, escapes its label and loads no
 import { readFileSync, existsSync } from 'node:fs';
 const KEYS = [
   'tabCourse', 'courseHint', 'courseFail', 'courseDone', 'continue', 'unitN', 'lessonN', 'lessonsSum', 'introStart', 'introBack', 'handsLabel', 'nextLesson', 'passedLesson',
-  'newKeys', 'useFinger', 'shiftWith', 'lockedLesson', 'unlockAllC', 'unlockAll',
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [`cu${n}`, `cd${n}`]),
+  'newKeys', 'useFinger', 'shiftWith', 'lockedLesson', 'placedLesson', 'benchBtn', 'benchHint', 'benchTitle', 'benchNext', 'benchPart', 'benchDone', 'benchSum', 'benchNone',
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].flatMap((n) => [`cu${n}`, `cd${n}`]),
   ...['intro', 'drill', 'words', 'text', 'review', 'test'].map((t) => `type_${t}`),
   ...['L', 'R'].flatMap((h) => [1, 2, 3, 4, 5].map((n) => `fn_${h}${n}`)),
   ...['keys', 'shiftL', 'shiftR', 'punct', 'quotes', 'symbols'].map((a) => `adv_${a}`),
 ];
-const HOOKS = ['data-tab="course"', 'data-view="course"', 'data-course-map', 'data-course-continue', 'data-course-intro', 'data-course-go', 'data-course-back', 'data-hands', 'name="hands"', 'name="call"'];
+const HOOKS = ['data-tab="course"', 'data-view="course"', 'data-course-map', 'data-course-continue', 'data-course-intro', 'data-course-go', 'data-course-back', 'data-hands', 'name="hands"', 'data-bench'];
 test('built page: course hooks and strings in en, de, ru', () => {
   const pages = {};
   for (const [lang, dir] of [['en', ''], ['de', 'de/'], ['ru', 'ru/']]) {
@@ -114,6 +153,7 @@ test('built page: course hooks and strings in en, de, ru', () => {
     assert.ok(existsSync(p), `${p} missing, build first`);
     const html = readFileSync(p, 'utf8');
     for (const h of HOOKS) assert.ok(html.includes(h), `${lang}: ${h}`);
+    for (const h of ['data-view="levels"', 'data-tab="levels"', 'name="all"', 'name="call"']) assert.ok(!html.includes(h), `${lang}: ${h} should be gone`);
     const data = JSON.parse(/data-s="([^"]*)"/.exec(html)[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
     for (const k of KEYS) assert.ok(typeof data[k] === 'string' && data[k] && data[k] !== 'undefined', `${lang}: string ${k}`);
     pages[lang] = data;

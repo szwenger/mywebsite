@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  rng, makeText, LEVELS, KINDS, starsFor, isUnlocked, Engine, summarize, emptyStore, sanitize, record,
-  histogram, movingAvg, calendar, keyRows, weakKeys, slowKeys, totals, levelText, exportJson, parseImport, merge, backupAdvice,
-  lettersText, recordLesson,
+  rng, makeText, KINDS, starsFor, Engine, summarize, emptyStore, sanitize, record,
+  histogram, movingAvg, calendar, keyRows, weakKeys, slowKeys, totals, exportJson, parseImport, merge, backupAdvice,
+  lettersText, recordLesson, recordBench, benchBetter,
 } from '../src/tools/typing/logic.ts';
 import { ORDER, ROWS, WORDS, SENTENCES } from '../src/tools/typing/words.ts';
 
@@ -38,43 +38,13 @@ test('word lists have no duplicates of the keyboard rows or odd characters', () 
   }
 });
 
-test('50 levels: thresholds grow, accuracy stays in 88..100, five tiers of ten', () => {
-  assert.equal(LEVELS.length, 50);
-  assert.equal(LEVELS[0].wpm, 5);
-  assert.equal(LEVELS[49].wpm, 85);
-  assert.equal(LEVELS[0].acc, 88);
-  for (let i = 1; i < 50; i++) {
-    assert.equal(LEVELS[i].n, i + 1);
-    assert.ok(LEVELS[i].wpm >= LEVELS[i - 1].wpm, `wpm ${i}`);
-    assert.ok(LEVELS[i].acc >= 88 && LEVELS[i].acc <= 100);
-  }
-  for (const t of [1, 2, 3, 4, 5]) assert.equal(LEVELS.filter((l) => l.tier === t).length, 10);
-  assert.ok(LEVELS.some((l) => l.tag === 'precision') && LEVELS.some((l) => l.tag === 'sprint') && LEVELS.some((l) => l.tag === 'endurance'));
-  for (const lv of LEVELS) assert.ok(levelText(lv, 'en', lv.n).length > 30, `level ${lv.n}`);
-});
-
-test('timed levels have text for the whole countdown', () => {
-  for (const lv of LEVELS.filter((l) => l.secs)) {
-    const words = levelText(lv, 'en', 1).split(' ').length;
-    assert.ok(words >= lv.secs * 3, `level ${lv.n}: ${words} words for ${lv.secs} s`);
-  }
-});
-
 test('stars: need speed and accuracy, then 20% and 40% more speed', () => {
-  const lv = LEVELS[19];
+  const lv = { wpm: 30, acc: 94 };
   assert.equal(starsFor(lv, lv.wpm, lv.acc), 1);
   assert.equal(starsFor(lv, lv.wpm - 1, 100), 0);
   assert.equal(starsFor(lv, lv.wpm * 3, lv.acc - 1), 0);
   assert.equal(starsFor(lv, lv.wpm * 1.2, lv.acc), 2);
   assert.equal(starsFor(lv, lv.wpm * 1.4, 100), 3);
-});
-
-test('a level unlocks after the one before has a star, or with unlock-all', () => {
-  assert.ok(isUnlocked(1, {}, false));
-  assert.ok(!isUnlocked(2, {}, false));
-  assert.ok(!isUnlocked(2, { 1: { stars: 0, wpm: 3, acc: 90, tries: 1 } }, false));
-  assert.ok(isUnlocked(2, { 1: { stars: 1, wpm: 9, acc: 95, tries: 1 } }, false));
-  assert.ok(isUnlocked(50, {}, true));
 });
 
 test('engine: wrong characters advance, backspace goes back, finishing stops input', () => {
@@ -121,18 +91,13 @@ test('summary: per-key speed ignores pauses over two seconds and counts errors o
   assert.equal(keys[' '].mt, 0);
 });
 
-test('store: records runs, merges key stats, keeps the best per level, caps the history', () => {
+test('store: records runs, merges key stats, caps the history', () => {
   const st = emptyStore();
-  const lv = LEVELS[0];
-  const run = (wpm, acc) => ({ t: Date.now(), lang: 'en', mode: 'level', level: 1, kind: 'letters', secs: 0, wpm, raw: wpm, acc, chars: 50, errors: 1, ms: 20000, net: [wpm] });
-  assert.equal(record(st, run(4, 99), { a: { n: 5, e: 1, ms: 500, mt: 4 } }, lv), 0);
-  assert.equal(record(st, run(5, 95), { a: { n: 5, e: 0, ms: 400, mt: 4 } }, lv), 1);
-  assert.equal(record(st, run(4, 90), {}, lv), 0);
-  assert.equal(st.levels[1].stars, 1);
-  assert.equal(st.levels[1].wpm, 5);
-  assert.equal(st.levels[1].tries, 3);
+  const run = (wpm, acc) => ({ t: Date.now(), lang: 'en', mode: 'quick', kind: 'words', secs: 0, wpm, raw: wpm, acc, chars: 50, errors: 1, ms: 20000, net: [wpm] });
+  record(st, run(4, 99), { a: { n: 5, e: 1, ms: 500, mt: 4 } });
+  record(st, run(5, 95), { a: { n: 5, e: 0, ms: 400, mt: 4 } });
   assert.deepEqual(st.keys.en.a, { n: 10, e: 1, ms: 900, mt: 8 });
-  for (let i = 0; i < 600; i++) record(st, run(10, 99), {}, undefined);
+  for (let i = 0; i < 600; i++) record(st, run(10, 99), {});
   assert.equal(st.runs.length, 500);
   assert.ok(st.runs[0].net === undefined && st.runs.at(-1).net);
 });
@@ -142,7 +107,7 @@ test('sanitize survives rubbish from storage', () => {
     const s = sanitize(x);
     assert.ok(Array.isArray(s.runs) && typeof s.levels === 'object' && s.keys.de);
   }
-  assert.equal(sanitize(JSON.parse(JSON.stringify(emptyStore()))).all, false);
+  assert.deepEqual(sanitize(JSON.parse(JSON.stringify(emptyStore()))), emptyStore());
 });
 
 test('histogram, moving average, totals', () => {
@@ -176,9 +141,10 @@ test('weak and slow key lists need enough samples', () => {
 test('backup: export then import into an empty store restores everything', () => {
   const a = emptyStore();
   const run = (t, wpm) => ({ t, lang: 'en', mode: 'level', level: 1, kind: 'letters', secs: 0, wpm, raw: wpm, acc: 95, chars: 50, errors: 2, ms: 20000 });
-  record(a, run(1000, 6), { a: { n: 9, e: 1, ms: 900, mt: 8 } }, LEVELS[0]);
-  record(a, run(2000, 9), { a: { n: 4, e: 0, ms: 100, mt: 3 } }, LEVELS[0]);
-  a.all = true;
+  record(a, run(1000, 6), { a: { n: 9, e: 1, ms: 900, mt: 8 } });
+  record(a, run(2000, 9), { a: { n: 4, e: 0, ms: 100, mt: 3 } });
+  a.levels[2] = { stars: 2, wpm: 20, acc: 95, tries: 1 };
+  recordBench(a, 'en', 'words', 40, 96, 5);
   const back = parseImport(exportJson(a));
   assert.ok(back);
   const b = emptyStore();
@@ -186,7 +152,7 @@ test('backup: export then import into an empty store restores everything', () =>
   assert.deepEqual(b.runs, a.runs);
   assert.deepEqual(b.levels, a.levels);
   assert.deepEqual(b.keys, a.keys);
-  assert.equal(b.all, true);
+  assert.deepEqual(b.bench, a.bench);
 });
 
 test('backup: importing the same file twice changes nothing, importing older data keeps the better values', () => {
@@ -235,7 +201,8 @@ test('store v2: a v1 store and a v1 export keep loading with their progress', ()
   assert.equal(s.runs.length, 1);
   assert.deepEqual(s.levels[1], v1.levels[1]);
   assert.equal(s.keys.en.a.n, 9);
-  assert.equal(s.all, true);
+  assert.deepEqual(s.bench, {});
+  assert.equal('all' in s, false);
   assert.deepEqual(s.course, {});
   assert.deepEqual(s.badges, {});
   const file = JSON.stringify({ app: 'galuin-typing', ...v1 });
@@ -317,4 +284,29 @@ test('recordLesson keeps the best of each field and counts tries', () => {
   assert.deepEqual(st.course['en.u1.01'], { stars: 3, wpm: 30, acc: 95, tries: 1 });
   assert.equal(recordLesson(st, 'en.u1.01', { wpm: 10, acc: 90 }, 8, 80), 0);
   assert.deepEqual(st.course['en.u1.01'], { stars: 3, wpm: 30, acc: 95, tries: 2 });
+});
+
+test('bench: the better result per language and area is kept, by speed times accuracy', () => {
+  const st = emptyStore();
+  assert.equal(benchBetter({ wpm: 40, acc: 90 }, { wpm: 30, acc: 99 }), true);
+  assert.equal(benchBetter({ wpm: 30, acc: 99 }, { wpm: 40, acc: 90 }), false);
+  assert.equal(recordBench(st, 'en', 'words', 30, 95, 1), true);
+  assert.equal(recordBench(st, 'en', 'words', 20, 95, 2), false);
+  assert.deepEqual(st.bench['en.words'], { wpm: 30, acc: 95, t: 1 });
+  assert.equal(recordBench(st, 'en', 'words', 45, 97, 3), true);
+  assert.equal(recordBench(st, 'de', 'num', 10, 80, 4), true);
+  assert.deepEqual(Object.keys(st.bench).sort(), ['de.num', 'en.words']);
+});
+
+test('bench: sanitize and merge drop junk keys and values, merge keeps the better result', () => {
+  const s = sanitize({ bench: { 'en.words': { wpm: 40, acc: 95, t: 1 }, 'xx.words': { wpm: 1, acc: 1, t: 1 }, 'en.speed': { wpm: 1, acc: 1, t: 1 }, 'de.text': { wpm: 'x' }, __proto__: { wpm: 1, acc: 1, t: 1 } } });
+  assert.deepEqual(Object.keys(s.bench), ['en.words']);
+  const a = emptyStore(); recordBench(a, 'en', 'words', 30, 95, 1);
+  const b = emptyStore(); recordBench(b, 'en', 'words', 50, 96, 2); recordBench(b, 'ru', 'text', 20, 90, 2);
+  merge(a, b);
+  assert.deepEqual(a.bench['en.words'], { wpm: 50, acc: 96, t: 2 });
+  assert.ok(a.bench['ru.text']);
+  const c = emptyStore(); recordBench(c, 'en', 'words', 10, 80, 3);
+  merge(a, c);
+  assert.equal(a.bench['en.words'].wpm, 50);
 });
