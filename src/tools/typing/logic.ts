@@ -200,10 +200,23 @@ export interface Run {
   secs: number; wpm: number; raw: number; acc: number; chars: number; errors: number; ms: number;
   net?: number[]; rawSeries?: number[]; errSeries?: number[];
 }
-export interface Store { v: 1; runs: Run[]; levels: Record<number, LevelBest>; keys: Record<L, Record<string, Key>>; all: boolean }
+export interface Store {
+  v: 2; runs: Run[]; levels: Record<number, LevelBest>; keys: Record<L, Record<string, Key>>; all: boolean;
+  /** course lesson id to its best */
+  course: Record<string, LevelBest>;
+  /** badge id to the time it was earned */
+  badges: Record<string, number>;
+  /** when progress was last saved outside the browser (export, backup file, sync link), 0 = never */
+  lastBackup: number;
+}
 
-export const emptyStore = (): Store => ({ v: 1, runs: [], levels: {}, keys: { en: {}, de: {}, ru: {} }, all: false });
+export const emptyStore = (): Store => ({ v: 2, runs: [], levels: {}, keys: { en: {}, de: {}, ru: {} }, all: false, course: {}, badges: {}, lastBackup: 0 });
 const MAX_RUNS = 500, KEEP_SERIES = 30;
+
+const num = (...v: unknown[]) => v.every((x) => typeof x === 'number' && Number.isFinite(x));
+/** Ids for lessons and badges: short, and never a name the plain objects holding them already have (constructor, __proto__, toString ...). */
+const idOk = (id: string) => /^[\w.-]{1,40}$/.test(id) && !(id in Object.prototype);
+const validBest = (b: unknown): b is LevelBest => !!b && typeof b === 'object' && num((b as LevelBest).stars, (b as LevelBest).wpm, (b as LevelBest).acc, (b as LevelBest).tries);
 
 export function sanitize(x: unknown): Store {
   const s = emptyStore();
@@ -213,6 +226,9 @@ export function sanitize(x: unknown): Store {
   if (o.levels && typeof o.levels === 'object') s.levels = o.levels;
   if (o.keys && typeof o.keys === 'object') for (const l of ['en', 'de', 'ru'] as L[]) if (o.keys[l]) s.keys[l] = o.keys[l];
   s.all = o.all === true;
+  if (o.course && typeof o.course === 'object') for (const [id, b] of Object.entries(o.course)) if (idOk(id) && validBest(b)) s.course[id] = b;
+  if (o.badges && typeof o.badges === 'object') for (const [id, t] of Object.entries(o.badges)) if (idOk(id) && num(t)) s.badges[id] = t;
+  if (num(o.lastBackup)) s.lastBackup = o.lastBackup as number;
   return s;
 }
 
@@ -300,11 +316,9 @@ export function exportJson(st: Store, now = Date.now()): string {
 export function parseImport(text: string): Store | null {
   try {
     const o = JSON.parse(text);
-    return o && o.app === 'galuin-typing' && o.v === 1 ? sanitize(o) : null;
+    return o && o.app === 'galuin-typing' && (o.v === 1 || o.v === 2) ? sanitize(o) : null;
   } catch { return null; }
 }
-
-const num = (...v: unknown[]) => v.every((x) => typeof x === 'number' && Number.isFinite(x));
 
 /** Folds an imported store into `a`. Importing the same file twice changes nothing: runs are matched by time, levels keep the best, keys keep the larger sample. */
 export function merge(a: Store, b: Store): number {
@@ -330,6 +344,21 @@ export function merge(a: Store, b: Store): number {
       if (!a.keys[lang][c] || a.keys[lang][c].n < k.n) a.keys[lang][c] = { n: k.n, e: k.e, ms: k.ms, mt: k.mt };
     }
   }
+  for (const [id, l] of Object.entries(b.course)) {
+    if (!idOk(id) || !validBest(l)) continue;
+    const m = (a.course[id] ??= { stars: 0, wpm: 0, acc: 0, tries: 0 });
+    m.stars = Math.min(3, Math.max(m.stars, l.stars)); m.wpm = Math.max(m.wpm, l.wpm); m.acc = Math.max(m.acc, l.acc); m.tries = Math.max(m.tries, l.tries);
+  }
+  for (const [id, t] of Object.entries(b.badges)) if (idOk(id) && num(t)) a.badges[id] = id in a.badges ? Math.min(a.badges[id], t) : t;
+  a.lastBackup = Math.max(a.lastBackup, b.lastBackup);
   a.all = a.all || b.all;
   return added;
+}
+
+const WEEK = 7 * 86400000;
+/** Whether the backup is worth a nudge: 20 runs newer than it, or any new run when the last backup (or the first run, if none) is a week old. */
+export function backupAdvice(st: Store, now: number): { stale: boolean; runsSince: number } {
+  const runsSince = st.runs.filter((r) => r.t > st.lastBackup).length;
+  const reference = st.lastBackup || st.runs[0]?.t || now;
+  return { stale: runsSince >= 20 || (runsSince >= 1 && now - reference >= WEEK), runsSince };
 }

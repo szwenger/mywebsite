@@ -9,7 +9,7 @@ const TEXT = {
 export function initFilePick(): void {
   const [pick, none] = TEXT[(document.documentElement.lang as keyof typeof TEXT)] ?? TEXT.en;
   for (const input of document.querySelectorAll<HTMLInputElement>('input[type="file"]')) {
-    if (input.closest('.drop, .dropzone, .pick, [data-drop]') || input.classList.contains('sr-only')) continue;
+    if (input.closest('.drop, .dropzone, .pick, [data-drop]') || input.classList.contains('sr-only') || input.hidden) continue; // a hidden input is opened by a button of the page itself
     const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'btn alt fp-btn', textContent: pick });
     const name = Object.assign(document.createElement('span'), { className: 'meta fp-name', textContent: none });
     const row = Object.assign(document.createElement('span'), { className: 'fp' });

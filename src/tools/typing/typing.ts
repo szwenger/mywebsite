@@ -1,8 +1,10 @@
 // Typing trainer UI: tabs, the typing stage, level map, statistics. Rules and maths are in logic.ts, drawing in charts.ts.
 import {
-  Engine, LEVELS, KINDS, emptyStore, isUnlocked, keyRows, levelText, makeText, record, rng, sanitize, exportJson, parseImport, merge, slowKeys, starsFor, summarize, totals, weakKeys, calendar,
+  Engine, LEVELS, KINDS, emptyStore, isUnlocked, keyRows, levelText, makeText, record, rng, sanitize, exportJson, parseImport, merge, slowKeys, starsFor, summarize, totals, weakKeys, calendar, backupAdvice,
   type Kind, type Level, type Run, type Store,
 } from './logic';
+import { decodeSync, encodeSync, syncHash, syncPayloadOf, syncSupported } from './sync';
+import { canWrite, fileBackupSupported, forgetHandle, loadHandle, pickBackupFile, saveHandle, writeBackup, type BackupHandle } from './filebackup';
 import { download, slideIn } from '../dom';
 import { calChart, histChart, keyboard, runChart, trendChart, type Labels } from './charts';
 import { ROWS, type L } from './words';
@@ -32,6 +34,43 @@ function init(root: HTMLElement) {
   };
   if (!storable) $('[data-nostore]').hidden = false;
   const savePrefs = () => write(PKEY, prefs);
+
+  // Every change to the progress goes through save(): store it, ask the browser not to evict it (once), and refresh the backup file.
+  let persisted = false;
+  const persistOnce = () => {
+    if (persisted || !storable) return;
+    persisted = true;
+    try { Promise.resolve(navigator.storage?.persist?.()).catch(() => {}); } catch { /* not available */ }
+  };
+  function save() {
+    write(SKEY, store);
+    persistOnce();
+    scheduleFile();
+  }
+  /** Progress just left the browser (export, backup file, sync link): the nudge starts counting from now. */
+  function touchBackup(now = Date.now()) {
+    store.lastBackup = now;
+    write(SKEY, store);
+    updateNudge();
+  }
+  const status = $('[data-backup-status]');
+  const rtf = new Intl.RelativeTimeFormat(pageLang, { numeric: 'auto' });
+  function ago(t: number) {
+    const min = Math.round((Date.now() - t) / 60000);
+    if (min < 1) return rtf.format(0, 'second');
+    if (min < 60) return rtf.format(-min, 'minute');
+    const h = Math.round(min / 60);
+    return h < 24 ? rtf.format(-h, 'hour') : rtf.format(-Math.round(h / 24), 'day');
+  }
+  function updateNudge() {
+    const a = backupAdvice(store, Date.now());
+    status.dataset.state = !store.lastBackup ? 'none' : a.stale ? 'stale' : 'fresh';
+    status.lastElementChild!.textContent = store.lastBackup ? fill(s.stLast, { when: ago(store.lastBackup) }) : s.stNever;
+    for (const el of $$('[data-nudge]')) {
+      el.hidden = !(storable && a.stale);
+      if (!el.hidden) el.textContent = fill(s.nudge, { n: a.runsSince });
+    }
+  }
 
   // ---- tabs ----
   type View = 'quick' | 'levels' | 'stats' | 'play';
@@ -87,7 +126,7 @@ function init(root: HTMLElement) {
     }
   }
   const goal = (lv: Level) => fill(s.goal, { wpm: lv.wpm, acc: lv.acc });
-  $<HTMLInputElement>('[name="all"]').addEventListener('change', (e) => { store.all = (e.target as HTMLInputElement).checked; write(SKEY, store); renderLevels(); });
+  $<HTMLInputElement>('[name="all"]').addEventListener('change', (e) => { store.all = (e.target as HTMLInputElement).checked; save(); renderLevels(); });
 
   // ---- stage ----
   const box = $('[data-text]');
@@ -206,8 +245,9 @@ function init(root: HTMLElement) {
         chars: sum.chars, errors: sum.errors, ms: Math.round(sum.ms), net: sum.net, rawSeries: sum.rawSeries, errSeries: sum.errSeries,
       };
       record(store, run, sum.keys, c.lv);
-      write(SKEY, store);
+      save();
     }
+    updateNudge();
     box.hidden = true; hint.hidden = true; kbEl.hidden = true;
     $('[data-keys-label]').hidden = true;
     $('[data-live-row]').hidden = true;
@@ -250,6 +290,7 @@ function init(root: HTMLElement) {
     const runs = store.runs;
     $('[data-empty]').hidden = runs.length > 0;
     $('[data-stats]').hidden = runs.length === 0;
+    updateNudge();
     $('[data-stat-lang]').textContent = ({ en: 'English', de: 'Deutsch', ru: 'Русский' })[prefs.lang];
     if (!runs.length) return;
     const t = totals(runs);
@@ -288,7 +329,9 @@ function init(root: HTMLElement) {
   const say = (text: string, good: boolean) => { msg.textContent = text; msg.className = `note ${good ? 'good' : 'bad'}`; msg.hidden = false; };
   $('[data-export]').addEventListener('click', () => {
     if (!store.runs.length && !Object.keys(store.levels).length) return say(s.exportEmpty, false);
-    download(exportJson(store), `galuin-typing-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+    const now = Date.now();
+    download(exportJson({ ...store, lastBackup: now }, now), `galuin-typing-${new Date(now).toISOString().slice(0, 10)}.json`, 'application/json');
+    touchBackup(now);
   });
   const file = $<HTMLInputElement>('[data-import-file]');
   $('[data-import]').addEventListener('click', () => file.click());
@@ -299,10 +342,141 @@ function init(root: HTMLElement) {
     const parsed = f.size < 20e6 ? parseImport(await f.text()) : null;
     if (!parsed) return say(s.importBad, false);
     const added = merge(store, parsed);
-    write(SKEY, store);
+    save();
     say(fill(s.imported, { n: added }), true);
     renderStats(); renderLevels();
   });
+
+  // ---- backup file (File System Access, Chrome and Edge on desktop) ----
+  // The in-browser store stays the source of truth: a failed write only changes the state line.
+  let handle: BackupHandle | null = null;
+  let needsClick = false, fileTimer = 0;
+  const fileState = $('[data-file-state]');
+  const fileBtn = { on: $<HTMLButtonElement>('[data-file-on]'), reconnect: $<HTMLButtonElement>('[data-file-reconnect]'), off: $<HTMLButtonElement>('[data-file-off]') };
+  function fileUi(mode: 'off' | 'on' | 'needs' | 'fail') {
+    fileBtn.on.hidden = mode !== 'off';
+    fileBtn.reconnect.hidden = mode !== 'needs' && mode !== 'fail';
+    fileBtn.off.hidden = mode === 'off';
+    fileState.hidden = mode === 'off' || !handle;
+    fileState.textContent = mode === 'needs' ? fill(s.fileNeeds, { name: handle?.name ?? '' }) : mode === 'fail' ? s.fileFail : fill(s.fileState, { name: handle?.name ?? '' });
+  }
+  async function flushFile(): Promise<boolean> {
+    if (!handle || needsClick) return false;
+    const now = Date.now();
+    const ok = await writeBackup(handle, exportJson({ ...store, lastBackup: now }, now));
+    if (ok) { touchBackup(now); fileUi('on'); } else fileUi('fail');
+    return ok;
+  }
+  function scheduleFile() {
+    if (!handle || needsClick) return;
+    clearTimeout(fileTimer);
+    fileTimer = window.setTimeout(flushFile, 800);
+  }
+  if (fileBackupSupported()) {
+    $('[data-file-group]').hidden = false;
+    fileUi('off');
+    loadHandle().then(async (h) => {
+      if (!h) return;
+      handle = h;
+      needsClick = !(await canWrite(h, false));
+      fileUi(needsClick ? 'needs' : 'on');
+    });
+    fileBtn.on.addEventListener('click', async () => {
+      const h = await pickBackupFile();
+      if (!h) return;
+      handle = h; needsClick = false;
+      await saveHandle(h);
+      await flushFile();
+    });
+    fileBtn.reconnect.addEventListener('click', async () => {
+      if (!handle) return;
+      needsClick = !(await canWrite(handle, true));
+      if (needsClick) return fileUi('needs');
+      await flushFile();
+    });
+    fileBtn.off.addEventListener('click', async () => {
+      clearTimeout(fileTimer);
+      await forgetHandle();
+      handle = null; needsClick = false;
+      fileUi('off');
+    });
+  }
+
+  // ---- sync link ----
+  const syncMsg = $('[data-sync-msg]');
+  const syncOut = $('[data-sync-out]');
+  const syncNote = (text: string, good: boolean) => { syncMsg.textContent = text; syncMsg.className = `note ${good ? 'good' : 'bad'}`; syncMsg.hidden = false; };
+  const linkFor = async (runs: number) => location.origin + location.pathname + syncHash(await encodeSync(store, runs));
+  if (syncSupported()) {
+    $('[data-sync-group]').hidden = false;
+    $('[data-sync-copy]').addEventListener('click', async () => {
+      syncOut.hidden = true;
+      const url = await linkFor(200);
+      try {
+        await navigator.clipboard.writeText(url);
+        touchBackup();
+        syncNote(s.syncCopied, true);
+      } catch {
+        syncNote(s.syncCopyFail, false);
+        const box = Object.assign(document.createElement('input'), { type: 'text', readOnly: true, value: url, className: 'tt-link mono' });
+        box.setAttribute('aria-label', s.syncH);
+        syncMsg.after(box);
+        box.addEventListener('blur', () => box.remove());
+        box.select();
+      }
+    });
+    $('[data-sync-qr]').addEventListener('click', async () => {
+      syncMsg.hidden = true;
+      const QR = (await import('qrcode')).default;
+      for (const runs of [200, 50, 0]) {
+        try {
+          const svg = await QR.toString(await linkFor(runs), { type: 'svg', margin: 2, errorCorrectionLevel: 'L' });
+          const box = $('[data-sync-qr-box]');
+          box.innerHTML = svg;
+          box.setAttribute('role', 'img');
+          box.setAttribute('aria-label', s.syncQr);
+          syncOut.hidden = false;
+          if (runs >= store.runs.length) touchBackup();
+          return;
+        } catch { /* too much data for a QR code, try with fewer runs */ }
+      }
+      syncOut.hidden = true;
+      syncNote(s.syncQrBig, false);
+    });
+  }
+
+  // Opening a page with #sync=... offers to merge it; nothing changes until the visitor says yes.
+  const offer = $('[data-sync-offer]');
+  const offerText = $('[data-sync-text]');
+  const offerButtons = $('[data-sync-yes]').parentElement!;
+  const clearHash = () => history.replaceState(null, '', location.pathname + location.search);
+  let incoming: Store | null = null;
+  const showOffer = (text: string, kind: 'ask' | 'good' | 'bad') => {
+    offerText.textContent = text;
+    offerButtons.hidden = kind !== 'ask';
+    offer.classList.toggle('good', kind === 'good');
+    offer.classList.toggle('bad', kind === 'bad');
+    offer.hidden = false;
+  };
+  async function receive() {
+    const payload = syncPayloadOf(location.hash);
+    if (!payload) return;
+    incoming = await decodeSync(payload);
+    if (!incoming) { clearHash(); return showOffer(s.syncBad, 'bad'); }
+    showOffer(fill(s.syncOffer, { runs: incoming.runs.length, levels: Object.keys(incoming.levels).length + Object.keys(incoming.course).length }), 'ask');
+  }
+  $('[data-sync-yes]').addEventListener('click', () => {
+    if (!incoming) return;
+    const added = merge(store, incoming);
+    incoming = null;
+    save();
+    clearHash();
+    showOffer(fill(s.syncMerged, { n: added }), 'good');
+    renderStats(); renderLevels();
+  });
+  $('[data-sync-no]').addEventListener('click', () => { incoming = null; clearHash(); offer.hidden = true; });
+  window.addEventListener('hashchange', receive);
+  receive();
 
   // ---- one tooltip for every [data-tip] ----
   const tip = $('[data-tip-box]');

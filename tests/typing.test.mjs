@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   rng, makeText, LEVELS, KINDS, starsFor, isUnlocked, Engine, summarize, emptyStore, sanitize, record,
-  histogram, movingAvg, calendar, keyRows, weakKeys, slowKeys, totals, levelText, exportJson, parseImport, merge,
+  histogram, movingAvg, calendar, keyRows, weakKeys, slowKeys, totals, levelText, exportJson, parseImport, merge, backupAdvice,
 } from '../src/tools/typing/logic.ts';
 import { ORDER, ROWS, WORDS, SENTENCES } from '../src/tools/typing/words.ts';
 
@@ -207,10 +207,96 @@ test('backup: importing the same file twice changes nothing, importing older dat
 test('backup: files that are not exports, or carry junk, are refused or skipped', () => {
   assert.equal(parseImport('not json'), null);
   assert.equal(parseImport('{"app":"other","v":1}'), null);
-  assert.equal(parseImport('{"app":"galuin-typing","v":2}'), null);
+  assert.equal(parseImport('{"app":"galuin-typing","v":3}'), null);
   const bad = parseImport(JSON.stringify({ app: 'galuin-typing', v: 1, runs: [{ t: 1, wpm: 'x' }, { t: 2, wpm: 30, raw: 30, acc: 90, chars: 9, errors: 0, ms: 5, lang: 'xx', kind: 'words' }], levels: { 99: { stars: 3, wpm: 1, acc: 1, tries: 1 }, 2: { stars: 'a' } }, keys: { en: { q: { n: 'z' } } } }));
   const a = emptyStore();
   assert.equal(merge(a, bad), 0);
   assert.deepEqual(a.levels, {});
   assert.deepEqual(a.keys.en, {});
+});
+
+// ---- store v2 ----
+
+const runAt = (t, wpm = 40) => ({ t, lang: 'en', mode: 'quick', kind: 'words', secs: 30, wpm, raw: wpm, acc: 95, chars: 50, errors: 2, ms: 30000 });
+
+test('store v2: empty store has course, badges and lastBackup', () => {
+  const s = emptyStore();
+  assert.equal(s.v, 2);
+  assert.deepEqual(s.course, {});
+  assert.deepEqual(s.badges, {});
+  assert.equal(s.lastBackup, 0);
+});
+
+test('store v2: a v1 store and a v1 export keep loading with their progress', () => {
+  const v1 = { v: 1, runs: [runAt(5)], levels: { 1: { stars: 2, wpm: 20, acc: 95, tries: 1 } }, keys: { en: { a: { n: 9, e: 1, ms: 900, mt: 9 } }, de: {}, ru: {} }, all: true };
+  const s = sanitize(v1);
+  assert.equal(s.v, 2);
+  assert.equal(s.runs.length, 1);
+  assert.deepEqual(s.levels[1], v1.levels[1]);
+  assert.equal(s.keys.en.a.n, 9);
+  assert.equal(s.all, true);
+  assert.deepEqual(s.course, {});
+  assert.deepEqual(s.badges, {});
+  const file = JSON.stringify({ app: 'galuin-typing', ...v1 });
+  assert.equal(parseImport(file).levels[1].stars, 2);
+  const v2 = emptyStore(); v2.course.u1l1 = { stars: 1, wpm: 10, acc: 90, tries: 1 }; v2.badges.first = 7; v2.lastBackup = 9;
+  const back = parseImport(exportJson(v2));
+  assert.deepEqual(back.course, v2.course);
+  assert.deepEqual(back.badges, v2.badges);
+  assert.equal(back.lastBackup, 9);
+  assert.equal(parseImport('{"app":"other"}'), null);
+  assert.equal(parseImport('nope'), null);
+});
+
+test('store v2: sanitize drops junk course, badge and lastBackup values', () => {
+  const s = sanitize({ course: { ok: { stars: 2, wpm: 10, acc: 90, tries: 1 }, bad: { stars: 'x' }, ['k'.repeat(41)]: { stars: 1, wpm: 1, acc: 1, tries: 1 } }, badges: { a: 5, b: 'x', c: NaN }, lastBackup: 'x' });
+  assert.deepEqual(Object.keys(s.course), ['ok']);
+  assert.deepEqual(s.badges, { a: 5 });
+  assert.equal(s.lastBackup, 0);
+});
+
+test('store v2: merge folds course and badges, keeps the larger lastBackup, and is idempotent', () => {
+  const a = emptyStore(), b = emptyStore();
+  a.course.x = { stars: 1, wpm: 30, acc: 90, tries: 2 }; a.badges.first = 100; a.lastBackup = 5;
+  b.course.x = { stars: 3, wpm: 20, acc: 97, tries: 5 }; b.course.y = { stars: 9, wpm: 1, acc: 1, tries: 1 };
+  b.badges.first = 50; b.badges.second = 70; b.lastBackup = 8;
+  b.course['k'.repeat(41)] = { stars: 1, wpm: 1, acc: 1, tries: 1 }; b.course.nan = { stars: 1, wpm: NaN, acc: 1, tries: 1 };
+  assert.equal(merge(a, b), 0);
+  assert.deepEqual(a.course.x, { stars: 3, wpm: 30, acc: 97, tries: 5 });
+  assert.equal(a.course.y.stars, 3);
+  assert.equal(a.course.nan, undefined);
+  assert.equal(Object.keys(a.course).length, 2);
+  assert.deepEqual(a.badges, { first: 50, second: 70 });
+  assert.equal(a.lastBackup, 8);
+  const snap = JSON.stringify(a);
+  assert.equal(merge(a, b), 0);
+  assert.equal(JSON.stringify(a), snap);
+});
+
+test('backupAdvice: stale after 20 new runs, or after a week with something new', () => {
+  const day = 86400000, now = 100 * day;
+  const st = (runs, lastBackup = 0) => { const s = emptyStore(); s.runs = runs; s.lastBackup = lastBackup; return s; };
+  const many = (n, from) => Array.from({ length: n }, (_, i) => runAt(from + i));
+  assert.deepEqual(backupAdvice(st([]), now), { stale: false, runsSince: 0 });
+  assert.equal(backupAdvice(st(many(5, now - 2 * day)), now).stale, false);
+  assert.deepEqual(backupAdvice(st(many(5, now - 8 * day)), now), { stale: true, runsSince: 5 });
+  assert.equal(backupAdvice(st(many(20, now - 3 * day), now - 4 * day), now).stale, true);
+  assert.equal(backupAdvice(st(many(3, now - day / 2), now - day), now).stale, false);
+  assert.equal(backupAdvice(st(many(1, now - day), now - 8 * day), now).stale, true);
+  assert.deepEqual(backupAdvice(st(many(5, 1), now - day), now), { stale: false, runsSince: 0 });
+});
+
+test('store v2: ids named like Object members never touch prototypes', () => {
+  const evil = JSON.parse('{"app":"galuin-typing","v":2,"course":{"constructor":{"stars":3,"wpm":99,"acc":99,"tries":9},"__proto__":{"stars":3,"wpm":99,"acc":99,"tries":9},"toString":{"stars":1,"wpm":1,"acc":1,"tries":1}},"badges":{"constructor":5,"__proto__":5,"hasOwnProperty":5}}');
+  const incoming = sanitize(evil);
+  assert.deepEqual(Object.keys(incoming.course), []);
+  assert.deepEqual(Object.keys(incoming.badges), []);
+  const a = emptyStore();
+  const direct = emptyStore();
+  direct.course = evil.course; direct.badges = evil.badges;
+  merge(a, direct);
+  assert.deepEqual(Object.keys(a.course), []);
+  assert.equal(Object.keys(a.badges).length, 0);
+  assert.equal(Object.prototype.stars, undefined);
+  assert.equal(({}).constructor.stars, undefined);
 });
