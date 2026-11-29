@@ -1,6 +1,7 @@
 ---
 import ToolLayout from '../../../../components/ToolLayout.astro';
 import { LANGS, type Lang } from '../../../../i18n/ui';
+import { THEMES as themes } from '../../../../tools/typing/look';
 
 export function getStaticPaths() {
   return LANGS.map((l) => ({ params: { lang: l === 'en' ? undefined : l } }));
@@ -16,7 +17,7 @@ const s = {
     
     goal: 'Goal: {wpm} wpm at {acc}% accuracy', bestOf: 'Best: {wpm} wpm, {acc}%', 
     
-    hint: 'Click here and start typing', restart: 'Restart (Esc)', back: 'Back', showKeys: 'Show the keyboard', time: 'Time', speed: 'Speed', accuracy: 'Accuracy', textLabel: 'Text to type',
+    hint: 'Click here and start typing', restart: 'Restart (Esc)', back: 'Back', showKeys: 'Show the keyboard', themeLabel: 'Text theme', theme_site: 'Like the site', theme_paper: 'Paper', theme_night: 'Night', theme_amber: 'Amber', soundLabel: 'Key sounds', time: 'Time', speed: 'Speed', accuracy: 'Accuracy', textLabel: 'Text to type',
     resNet: 'Net speed', resRaw: 'Raw speed', resAcc: 'Accuracy', resErr: 'Mistakes', resTime: 'Time', retry: 'Try again', next: 'Next level',
     failed: 'Not yet. You need {wpm} wpm at {acc}% accuracy.', newBest: 'New personal best.', tooShort: 'Too short to count. Type at least 10 characters.',
     resHelp: 'Net speed counts only correct characters. Raw speed counts every key you pressed.',
@@ -43,7 +44,7 @@ const s = {
     
     goal: 'Ziel: {wpm} WPM bei {acc} % Genauigkeit', bestOf: 'Bestwert: {wpm} WPM, {acc} %', 
     
-    hint: 'Hier klicken und losschreiben', restart: 'Neustart (Esc)', back: 'Zurück', showKeys: 'Tastatur anzeigen', time: 'Zeit', speed: 'Tempo', accuracy: 'Genauigkeit', textLabel: 'Zu tippender Text',
+    hint: 'Hier klicken und losschreiben', restart: 'Neustart (Esc)', back: 'Zurück', showKeys: 'Tastatur anzeigen', themeLabel: 'Textdesign', theme_site: 'Wie die Seite', theme_paper: 'Papier', theme_night: 'Nacht', theme_amber: 'Bernstein', soundLabel: 'Tastentöne', time: 'Zeit', speed: 'Tempo', accuracy: 'Genauigkeit', textLabel: 'Zu tippender Text',
     resNet: 'Netto-Tempo', resRaw: 'Brutto-Tempo', resAcc: 'Genauigkeit', resErr: 'Fehler', resTime: 'Zeit', retry: 'Nochmal', next: 'Nächstes Level',
     failed: 'Noch nicht. Du brauchst {wpm} WPM bei {acc} % Genauigkeit.', newBest: 'Neuer persönlicher Rekord.', tooShort: 'Zu kurz zum Zählen. Tippe mindestens 10 Zeichen.',
     resHelp: 'Das Netto-Tempo zählt nur richtige Zeichen. Das Brutto-Tempo zählt jede gedrückte Taste.',
@@ -70,7 +71,7 @@ const s = {
     
     goal: 'Цель: {wpm} WPM при точности {acc}%', bestOf: 'Лучшее: {wpm} WPM, {acc}%', 
     
-    hint: 'Нажмите сюда и печатайте', restart: 'Заново (Esc)', back: 'Назад', showKeys: 'Показывать клавиатуру', time: 'Время', speed: 'Скорость', accuracy: 'Точность', textLabel: 'Текст для набора',
+    hint: 'Нажмите сюда и печатайте', restart: 'Заново (Esc)', back: 'Назад', showKeys: 'Показывать клавиатуру', themeLabel: 'Тема текста', theme_site: 'Как на сайте', theme_paper: 'Бумага', theme_night: 'Ночь', theme_amber: 'Янтарь', soundLabel: 'Звук клавиш', time: 'Время', speed: 'Скорость', accuracy: 'Точность', textLabel: 'Текст для набора',
     resNet: 'Чистая скорость', resRaw: 'Общая скорость', resAcc: 'Точность', resErr: 'Ошибки', resTime: 'Время', retry: 'Ещё раз', next: 'Следующий уровень',
     failed: 'Пока нет. Нужно {wpm} WPM при точности {acc}%.', newBest: 'Новый личный рекорд.', tooShort: 'Слишком коротко для зачёта. Наберите хотя бы 10 символов.',
     resHelp: 'Чистая скорость учитывает только верные символы. Общая считает каждую нажатую клавишу.',
@@ -249,6 +250,10 @@ const kinds = ['words', 'long', 'caps', 'punct', 'numbers', 'sentences', 'code',
         <label class="check"><input type="checkbox" name="hands" checked />{s.handsLabel}</label>
       </div>
       <label class="check" data-keys-label><input type="checkbox" name="keys" checked />{s.showKeys}</label>
+      <div class="tt-look">
+        <label>{s.themeLabel}<select name="theme">{themes.map((t) => <option value={t}>{s[`theme_${t}`]}</option>)}</select></label>
+        <label class="check"><input type="checkbox" name="sound" />{s.soundLabel}</label>
+      </div>
 
       <div class="tt-result" data-result hidden>
         <div class="tt-big">
@@ -332,6 +337,9 @@ const kinds = ['words', 'long', 'caps', 'punct', 'numbers', 'sentences', 'code',
   .tt-newkeys figure { margin: 0; display: grid; justify-items: center; gap: 6px; text-align: center; min-width: 5.5em; max-width: 9em; }
   .tt-newkeys .key { width: 3.2rem; height: 3.2rem; font-size: 1.3rem; border-radius: 8px; color: var(--fg); border-color: var(--accent); }
   .tt-newkeys figcaption { font-size: .8rem; line-height: 1.3; color: var(--muted); }
+  .tt-look { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 10px; }
+  .tt .tt-look label:not(.check) { display: flex; flex-direction: row; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
+  .tt-look select { width: auto; }
   .tt-hands { display: grid; gap: 8px; justify-items: start; margin-top: 12px; }
   .tt-hands [data-hands-fig] { display: grid; gap: 4px; justify-items: center; width: 100%; }
   .tt-hands .cap { margin: 0; min-height: 1.4em; font-size: .85rem; color: var(--muted); text-align: center; }

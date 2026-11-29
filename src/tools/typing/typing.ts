@@ -11,6 +11,7 @@ import { ROWS, type L } from './words';
 import { AREAS, benchText, buildCourse, lessonText, placed, type Lesson } from './course';
 import { award, badgeName, BADGES } from './progress';
 import { badgeHue, badgeIcon } from './badges';
+import { applyTheme, player, themeOf } from './look';
 
 const root = document.querySelector<HTMLElement>('[data-typing]');
 if (root) init(root);
@@ -28,7 +29,7 @@ function init(root: HTMLElement) {
   const read = (k: string): unknown => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { storable = false; return null; } };
   const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { storable = false; $('[data-nostore]').hidden = false; } };
   const store: Store = sanitize(read(SKEY));
-  const saved = (read(PKEY) ?? {}) as Partial<{ lang: L; limit: string; kind: Kind; keys: boolean; hands: boolean; goal: number }>;
+  const saved = (read(PKEY) ?? {}) as Partial<{ lang: L; limit: string; kind: Kind; keys: boolean; hands: boolean; goal: number; theme: string; sound: boolean }>;
   const prefs = {
     lang: (['en', 'de', 'ru'].includes(saved.lang as string) ? saved.lang : pageLang) as L,
     limit: saved.limit ?? '30s',
@@ -38,7 +39,12 @@ function init(root: HTMLElement) {
     hands: typeof saved.hands === 'boolean' ? saved.hands : undefined,
     /** minutes a day the Course strip measures against */
     goal: [5, 10, 15, 20, 30].includes(saved.goal as number) ? (saved.goal as number) : 10,
+    /** colours of the typing box; "site" follows the light/dark toggle */
+    theme: themeOf(saved.theme),
+    /** key click and error tone; off until the visitor turns it on */
+    sound: saved.sound === true,
   };
+  const snd = player(() => { const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; return C ? new C() : null; });
   if (!storable) $('[data-nostore]').hidden = false;
   const savePrefs = () => write(PKEY, prefs);
 
@@ -203,7 +209,9 @@ function init(root: HTMLElement) {
     const i = engine.typed.length;
     if (i >= spans.length) return;
     engine.type(ch, performance.now() - t0);
-    spans[i].classList.add(engine.ev[engine.ev.length - 1].ok ? 'ok' : 'bad');
+    const ok = engine.ev[engine.ev.length - 1].ok;
+    spans[i].classList.add(ok ? 'ok' : 'bad');
+    if (prefs.sound) { snd.wake(); snd.play(ok ? 'ok' : 'bad'); }
     mark();
     if (engine.done) finish(performance.now() - t0);
   }
@@ -300,6 +308,11 @@ function init(root: HTMLElement) {
   $('[data-back]').addEventListener('click', () => show(origin));
   $<HTMLInputElement>('[name="hands"]').addEventListener('change', (e) => { prefs.hands = (e.target as HTMLInputElement).checked; savePrefs(); cu?.guide.show(prefs.hands); mark(); });
   $('[data-restart]').addEventListener('click', () => cfg && begin(cfg));
+  const themeSel = $<HTMLSelectElement>('[name="theme"]'), soundBox = $<HTMLInputElement>('[name="sound"]');
+  themeSel.value = prefs.theme; soundBox.checked = prefs.sound;
+  applyTheme(box, prefs.theme);
+  themeSel.addEventListener('change', () => { prefs.theme = themeOf(themeSel.value); applyTheme(box, prefs.theme); savePrefs(); focusInput(); });
+  soundBox.addEventListener('change', () => { prefs.sound = soundBox.checked; if (prefs.sound) { snd.wake(); snd.play('ok'); } savePrefs(); focusInput(); });
   $<HTMLInputElement>('[name="keys"]').addEventListener('change', (e) => { prefs.keys = (e.target as HTMLInputElement).checked; savePrefs(); kbEl.hidden = !prefs.keys || ended; });
 
   function buildKeyboard(lang: L) {
