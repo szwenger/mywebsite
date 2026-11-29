@@ -1,0 +1,139 @@
+// Course tab: the lesson map, the intro card for new keys and the finger guide on the typing stage. Loaded when the Course tab is first opened.
+import { buildCourse, continueAt, lessonUnlocked, stepFor, unitStats, UNITS, type Lesson, type Step } from './course';
+import { handsSvg } from './hands';
+import type { Labels } from './charts';
+import type { Store } from './logic';
+import type { L } from './words';
+
+export interface CourseHost {
+  /** the Course view */
+  host: HTMLElement;
+  /** the hand guide block of the typing stage */
+  hands: HTMLElement;
+  s: Labels;
+  lang: () => L;
+  store: Store;
+  start: (l: Lesson) => void;
+  /** the Unlock-all box changed store.all: save and redraw */
+  changed: () => void;
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const LOCK = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+export function mountCourse(h: CourseHost) {
+  const { host, hands, s, store } = h;
+  const fill = (tpl: string, v: Record<string, string | number>) => tpl.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
+  const q = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel)!;
+  const main = q('[data-course-main]'), map = q('[data-course-map]'), intro = q('[data-course-intro]'), body = q('[data-intro-body]');
+  const goBtn = q<HTMLButtonElement>('[data-course-go]'), backBtn = q<HTMLButtonElement>('[data-course-back]');
+  const callBox = q<HTMLInputElement>('[name="call"]');
+
+  let lang = h.lang(), lessons = buildCourse(lang);
+  const current = () => { const l = h.lang(); if (l !== lang) { lang = l; lessons = buildCourse(l); } return lessons; };
+  const finger = (f: string) => s[`fn_${f}`];
+
+  function render() {
+    closeIntro();
+    const ls = current();
+    callBox.checked = store.all;
+    const done = ls.every((l) => (store.course[l.id]?.stars ?? 0) >= 1);
+    const frag: Node[] = [];
+    if (done) frag.push(Object.assign(document.createElement('p'), { className: 'note good', textContent: s.courseDone }));
+    for (let u = 1; u <= UNITS; u++) {
+      const st = unitStats(ls, store.course, u);
+      const sec = document.createElement('section');
+      sec.className = 'tt-unit';
+      sec.innerHTML = `<h2>${esc(fill(s.unitN, { n: u }))} · ${esc(s[`cu${u}`])}</h2><p class="meta">${esc(s[`cd${u}`])}</p><p class="sum">${esc(fill(s.lessonsSum, st))}</p>`;
+      const grid = document.createElement('div');
+      grid.className = 'tt-grid';
+      grid.append(...ls.filter((l) => l.unit === u).map((l) => node(ls, l)));
+      sec.append(grid);
+      frag.push(sec);
+    }
+    map.replaceChildren(...frag);
+  }
+
+  function node(ls: Lesson[], l: Lesson) {
+    const best = store.course[l.id];
+    const open = lessonUnlocked(ls, l.idx, store.course, store.all);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `lv${best?.stars ? ' got' : ''}`;
+    b.disabled = !open;
+    b.dataset.lesson = l.id;
+    const name = `${fill(s.lessonN, { n: l.n })} · ${s[`type_${l.type}`]}`;
+    const prev = ls[l.idx - 1];
+    const goal = fill(s.goal, { wpm: l.wpm, acc: l.acc });
+    b.dataset.tip = open ? `${name}\n${goal}${best ? `\n${fill(s.bestOf, { wpm: best.wpm, acc: best.acc })}` : ''}` : fill(s.lockedLesson, { n: prev ? (prev.unit === l.unit ? prev.n : `${prev.unit}.${prev.n}`) : '' });
+    b.setAttribute('aria-label', `${name}, ${best?.stars ?? 0} / 3`);
+    b.innerHTML = `<b>${l.n}</b><span class="st" aria-hidden="true">${stars(best?.stars ?? 0)}</span><small>${open ? `${best ? best.wpm : l.wpm} ${esc(s.wpm)}` : LOCK}</small><span class="ty">${esc(s[`type_${l.type}`])}</span>`;
+    b.addEventListener('click', () => h.start(l));
+    return b;
+  }
+
+  q('[data-course-continue]').addEventListener('click', () => {
+    const ls = current(), l = ls[continueAt(ls, store.course, store.all)];
+    if (lessonUnlocked(ls, l.idx, store.course, store.all)) h.start(l);
+  });
+  callBox.addEventListener('change', () => { store.all = callBox.checked; h.changed(); });
+
+  // ---- hands ----
+  const figure = hands.querySelector<HTMLElement>('[data-hands-fig]')!;
+  const handsBox = hands.querySelector<HTMLInputElement>('[name="hands"]')!;
+  let svg: SVGElement | null = null, cap: HTMLElement | null = null;
+  function ensureFigure() {
+    if (svg) return;
+    figure.innerHTML = `${handsSvg(s.handsLabel)}<p class="cap" aria-hidden="true"></p>`;
+    svg = figure.querySelector('svg');
+    cap = figure.querySelector('.cap');
+  }
+  /** Lights the fingers of a step on a hands drawing. */
+  function light(root: ParentNode, steps: (Step | null)[]) {
+    for (const el of root.querySelectorAll('.on, .sh')) el.classList.remove('on', 'sh');
+    for (const st of steps) {
+      if (!st) continue;
+      for (const f of st.fingers) root.querySelector(`[data-f="${f}"]`)?.classList.add('on');
+      if (st.shift) root.querySelector(`[data-f="${st.shift}"]`)?.classList.add('sh');
+    }
+  }
+  const guide = {
+    /** Shows or hides the drawing (the block itself belongs to the typing stage). */
+    show(on: boolean) {
+      handsBox.checked = on;
+      figure.hidden = !on;
+      if (on) ensureFigure();
+    },
+    /** Lights the finger for the next character; nothing for a character without a key. */
+    set(ch: string | undefined, forLang: L) {
+      if (!svg || figure.hidden) return;
+      const st = ch ? stepFor(forLang, ch) : null;
+      light(svg, [st]);
+      if (!st || !ch) { cap!.textContent = ''; return; }
+      const names = ch === ' ' ? `${finger('L1')} / ${finger('R1')}` : finger(st.fingers[0]);
+      cap!.textContent = fill(s.useFinger, { key: ch === ' ' ? '␣' : ch, finger: names }) + (st.shift ? ` · ${fill(s.shiftWith, { finger: finger(st.shift) })}` : '');
+    },
+  };
+
+  // ---- intro card ----
+  function closeIntro() { intro.hidden = true; main.hidden = false; }
+  function openIntro(l: Lesson, go: () => void) {
+    const steps = [...l.fresh].map((ch) => ({ ch, st: stepFor(lang, ch) }));
+    const keys = steps.map(({ ch, st }) => {
+      const label = l.card === 'keys' ? ch.toUpperCase() : ch;
+      const who = st ? `${esc(finger(st.fingers[0]))}${st.shift ? `<br>${esc(fill(s.shiftWith, { finger: finger(st.shift) }))}` : ''}` : '';
+      return `<figure><span class="key" aria-hidden="true">${esc(label)}</span><figcaption><span class="sr-only">${esc(label)}: </span>${who}</figcaption></figure>`;
+    }).join('');
+    body.innerHTML = `<div><h2>${esc(fill(s.unitN, { n: l.unit }))} · ${esc(s[`cu${l.unit}`])}</h2><p class="meta">${esc(fill(s.lessonN, { n: l.n }))} · ${esc(s.newKeys)}</p></div>`
+      + `<div class="tt-newkeys">${keys}</div><p>${esc(s[`adv_${l.card}`] ?? '')}</p><div class="tt-hands">${handsSvg(s.handsLabel)}</div>`;
+    light(body, steps.map((x) => x.st));
+    goBtn.onclick = () => { closeIntro(); go(); };
+    backBtn.onclick = () => closeIntro();
+    main.hidden = true;
+    intro.hidden = false;
+    goBtn.focus({ preventScroll: true });
+  }
+
+  return { render, intro: openIntro, guide };
+}

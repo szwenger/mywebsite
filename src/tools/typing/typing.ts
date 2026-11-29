@@ -1,6 +1,6 @@
 // Typing trainer UI: tabs, the typing stage, level map, statistics. Rules and maths are in logic.ts, drawing in charts.ts.
 import {
-  Engine, LEVELS, KINDS, emptyStore, isUnlocked, keyRows, levelText, makeText, record, rng, sanitize, exportJson, parseImport, merge, slowKeys, starsFor, summarize, totals, weakKeys, calendar, backupAdvice,
+  Engine, LEVELS, KINDS, emptyStore, isUnlocked, keyRows, levelText, makeText, record, rng, sanitize, exportJson, parseImport, merge, recordLesson, slowKeys, starsFor, summarize, totals, weakKeys, calendar, backupAdvice,
   type Kind, type Level, type Run, type Store,
 } from './logic';
 import { decodeSync, encodeSync, syncHash, syncPayloadOf, syncSupported } from './sync';
@@ -8,6 +8,7 @@ import { canWrite, fileBackupSupported, forgetHandle, loadHandle, pickBackupFile
 import { download, slideIn } from '../dom';
 import { calChart, histChart, keyboard, runChart, trendChart, type Labels } from './charts';
 import { ROWS, type L } from './words';
+import { buildCourse, lessonText, type Lesson } from './course';
 
 const root = document.querySelector<HTMLElement>('[data-typing]');
 if (root) init(root);
@@ -25,12 +26,14 @@ function init(root: HTMLElement) {
   const read = (k: string): unknown => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { storable = false; return null; } };
   const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { storable = false; $('[data-nostore]').hidden = false; } };
   const store: Store = sanitize(read(SKEY));
-  const saved = (read(PKEY) ?? {}) as Partial<{ lang: L; limit: string; kind: Kind; keys: boolean }>;
+  const saved = (read(PKEY) ?? {}) as Partial<{ lang: L; limit: string; kind: Kind; keys: boolean; hands: boolean }>;
   const prefs = {
     lang: (['en', 'de', 'ru'].includes(saved.lang as string) ? saved.lang : pageLang) as L,
     limit: saved.limit ?? '30s',
     kind: (KINDS.includes(saved.kind as Kind) ? saved.kind : 'words') as Kind,
     keys: saved.keys !== false,
+    /** the finger guide in course lessons; unset = on in the first three units */
+    hands: typeof saved.hands === 'boolean' ? saved.hands : undefined,
   };
   if (!storable) $('[data-nostore]').hidden = false;
   const savePrefs = () => write(PKEY, prefs);
@@ -73,9 +76,9 @@ function init(root: HTMLElement) {
   }
 
   // ---- tabs ----
-  type View = 'quick' | 'levels' | 'stats' | 'play';
+  type View = 'quick' | 'course' | 'levels' | 'stats' | 'play';
   let view: View = 'quick', origin: View = 'quick';
-  const ORDER: View[] = ['quick', 'levels', 'stats', 'play'];
+  const ORDER: View[] = ['quick', 'course', 'levels', 'stats', 'play'];
   function show(v: View) {
     const dir = ORDER.indexOf(v) > ORDER.indexOf(view) ? 1 : -1, was = view;
     if (v !== 'play') { stop(); origin = v; }
@@ -83,6 +86,7 @@ function init(root: HTMLElement) {
     for (const el of $$('[data-view]')) el.hidden = el.dataset.view !== v;
     if (v !== was) slideIn($(`[data-view="${v}"]`), dir); // the next step arrives from the side you are heading to
     for (const b of $$<HTMLButtonElement>('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === v || (v === 'play' && b.dataset.tab === origin)));
+    if (v === 'course') showCourse();
     if (v === 'levels') renderLevels();
     if (v === 'stats') renderStats();
   }
@@ -94,7 +98,7 @@ function init(root: HTMLElement) {
   const limitSel = $<HTMLSelectElement>('[name="limit"]');
   langSel.value = prefs.lang; kindSel.value = prefs.kind; limitSel.value = prefs.limit;
   if (limitSel.value !== prefs.limit) limitSel.value = '30s';
-  langSel.addEventListener('change', () => { prefs.lang = langSel.value as L; savePrefs(); if (view === 'stats') renderStats(); });
+  langSel.addEventListener('change', () => { prefs.lang = langSel.value as L; savePrefs(); if (view === 'stats') renderStats(); if (view === 'course') cu?.render(); });
   kindSel.addEventListener('change', () => { prefs.kind = kindSel.value as Kind; savePrefs(); });
   limitSel.addEventListener('change', () => { prefs.limit = limitSel.value; savePrefs(); });
   $('[data-start]').addEventListener('click', () => startQuick());
@@ -125,8 +129,24 @@ function init(root: HTMLElement) {
       }));
     }
   }
-  const goal = (lv: Level) => fill(s.goal, { wpm: lv.wpm, acc: lv.acc });
+  const goal = (lv: Pick<Level, 'wpm' | 'acc'>) => fill(s.goal, { wpm: lv.wpm, acc: lv.acc });
   $<HTMLInputElement>('[name="all"]').addEventListener('change', (e) => { store.all = (e.target as HTMLInputElement).checked; save(); renderLevels(); });
+
+  // ---- course (the map and the finger guide live in course-ui.ts, loaded on first use) ----
+  type CourseUi = ReturnType<typeof import('./course-ui').mountCourse>;
+  let cu: CourseUi | null = null, cuLoad: Promise<void> | null = null;
+  function showCourse() {
+    if (cu) return cu.render();
+    cuLoad ??= import('./course-ui').then((m) => {
+      cu = m.mountCourse({ host: $('[data-view="course"]'), hands: $('[data-hands]'), s, lang: () => prefs.lang, store, start: startLesson, changed: () => { save(); cu?.render(); } });
+      if (view === 'course') cu.render();
+    }).catch(() => { cuLoad = null; $('[data-course-fail]').hidden = false; });
+  }
+  /** A lesson starts straight away; one that teaches new keys opens its intro card first. */
+  function startLesson(l: Lesson) {
+    const go = () => begin({ mode: 'course', kind: l.kind, lang: l.id.split('.')[0] as L, words: l.words, secs: l.secs, lesson: l });
+    if (l.type === 'intro' && cu) { show('course'); cu.intro(l, go); } else go();
+  }
 
   // ---- stage ----
   const box = $('[data-text]');
@@ -138,7 +158,7 @@ function init(root: HTMLElement) {
   const live = { time: $('[data-live="time"]'), wpm: $('[data-live="wpm"]'), acc: $('[data-live="acc"]') };
   let engine: Engine | null = null;
   let spans: HTMLElement[] = [];
-  let cfg: { mode: 'quick' | 'level'; lv?: Level; kind: Kind; lang: L; words: number; secs: number } | null = null;
+  let cfg: { mode: 'quick' | 'level' | 'course'; lv?: Level; lesson?: Lesson; kind: Kind; lang: L; words: number; secs: number } | null = null;
   let t0 = 0, timer = 0, ended = false;
 
   function stop() { clearInterval(timer); timer = 0; t0 = 0; }
@@ -154,7 +174,7 @@ function init(root: HTMLElement) {
     cfg = c;
     ended = false;
     const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-    const text = c.lv ? levelText(c.lv, c.lang, seed) : makeText(c.kind, c.lang, c.words, rng(seed), 0);
+    const text = c.lesson ? lessonText(c.lesson, c.lang, seed) : c.lv ? levelText(c.lv, c.lang, seed) : makeText(c.kind, c.lang, c.words, rng(seed), 0);
     engine = new Engine(text);
     inner.replaceChildren(...[...text].map((ch) => Object.assign(document.createElement('span'), { className: 'c', textContent: ch })));
     spans = [...inner.children] as HTMLElement[];
@@ -162,8 +182,10 @@ function init(root: HTMLElement) {
     result.hidden = true;
     box.hidden = false;
     $('[data-live-row]').hidden = false;
-    $('[data-title]').textContent = c.lv ? `${fill(s.levelN, { n: c.lv.n })} · ${s[`tag_${c.lv.tag}`]}` : `${s.tabQuick} · ${c.secs ? fill(s.secondsN, { n: c.secs }) : fill(s.wordsN, { n: c.words })} · ${kindName(c.kind)}`;
-    $('[data-goal]').textContent = c.lv ? goal(c.lv) : '';
+    $('[data-title]').textContent = c.lesson ? `${fill(s.unitN, { n: c.lesson.unit })} · ${fill(s.lessonN, { n: c.lesson.n })} · ${s[`type_${c.lesson.type}`]}` : c.lv ? `${fill(s.levelN, { n: c.lv.n })} · ${s[`tag_${c.lv.tag}`]}` : `${s.tabQuick} · ${c.secs ? fill(s.secondsN, { n: c.secs }) : fill(s.wordsN, { n: c.words })} · ${kindName(c.kind)}`;
+    $('[data-goal]').textContent = c.lesson ? goal(c.lesson) : c.lv ? goal(c.lv) : '';
+    $('[data-hands]').hidden = !c.lesson;
+    if (c.lesson) cu?.guide.show(prefs.hands ?? c.lesson.unit <= 3);
     live.time.textContent = c.secs ? String(c.secs) : '0';
     live.wpm.textContent = '0'; live.acc.textContent = '100%';
     buildKeyboard(c.lang);
@@ -191,6 +213,7 @@ function init(root: HTMLElement) {
     inner.style.transform = `translateY(${-Math.max(0, cur.offsetTop - lh)}px)`;
     const next = engine.text[i];
     for (const k of kbEl.querySelectorAll('.on')) k.classList.remove('on');
+    if (cfg?.lesson) cu?.guide.set(next, cfg.lang);
     if (next) kbEl.querySelector(`[data-k="${CSS.escape(next === ' ' ? 'space' : next.toLowerCase())}"]`)?.classList.add('on');
   }
 
@@ -241,16 +264,18 @@ function init(root: HTMLElement) {
     const real = sum.chars >= 10;
     if (real) {
       const run: Run = {
-        t: Date.now(), lang: c.lang, mode: c.mode, level: c.lv?.n, kind: c.kind, secs: c.secs, wpm: sum.wpm, raw: sum.raw, acc: sum.acc,
+        t: Date.now(), lang: c.lang, mode: c.mode, level: c.lv?.n, lesson: c.lesson?.id, kind: c.kind, secs: c.secs, wpm: sum.wpm, raw: sum.raw, acc: sum.acc,
         chars: sum.chars, errors: sum.errors, ms: Math.round(sum.ms), net: sum.net, rawSeries: sum.rawSeries, errSeries: sum.errSeries,
       };
       record(store, run, sum.keys, c.lv);
+      if (c.lesson) recordLesson(store, c.lesson.id, c.lesson, sum.wpm, sum.acc);
       save();
     }
     updateNudge();
     box.hidden = true; hint.hidden = true; kbEl.hidden = true;
     $('[data-keys-label]').hidden = true;
     $('[data-live-row]').hidden = true;
+    $('[data-hands]').hidden = true;
     result.hidden = false;
     $('[data-r="wpm"]').textContent = String(Math.round(sum.wpm));
     $('[data-r="raw"]').textContent = String(Math.round(sum.raw));
@@ -260,12 +285,19 @@ function init(root: HTMLElement) {
     const verdict = $('[data-verdict]');
     const nextBtn = $<HTMLButtonElement>('[data-next]');
     nextBtn.hidden = true;
+    nextBtn.textContent = c.lesson ? s.nextLesson : s.next;
     if (c.lv) {
       const got = starsFor(c.lv, sum.wpm, sum.acc);
       verdict.className = `note ${got ? 'good' : 'bad'}`;
       verdict.textContent = got ? `${stars(got)} ${s.passed}` : fill(s.failed, { wpm: c.lv.wpm, acc: c.lv.acc });
       verdict.hidden = false;
       nextBtn.hidden = !(got && c.lv.n < 50);
+    } else if (c.lesson && real) {
+      const got = starsFor(c.lesson, sum.wpm, sum.acc);
+      verdict.className = `note ${got ? 'good' : 'bad'}`;
+      verdict.textContent = got ? `${stars(got)} ${s.passedLesson}` : fill(s.failed, { wpm: c.lesson.wpm, acc: c.lesson.acc });
+      verdict.hidden = false;
+      nextBtn.hidden = !(got && c.lesson.idx < buildCourse(c.lang).length - 1);
     } else if (!real) { verdict.className = 'note'; verdict.textContent = s.tooShort; verdict.hidden = false; }
     else if (sum.wpm > before && before > 0) { verdict.className = 'note good'; verdict.textContent = s.newBest; verdict.hidden = false; }
     else verdict.hidden = true;
@@ -274,8 +306,12 @@ function init(root: HTMLElement) {
     root.scrollIntoView({ block: 'nearest' });
   }
   $('[data-retry]').addEventListener('click', () => cfg && begin(cfg));
-  $('[data-next]').addEventListener('click', () => { const n = cfg?.lv?.n; if (n && n < 50) startLevel(LEVELS[n]); });
+  $('[data-next]').addEventListener('click', () => {
+    if (cfg?.lesson) { const nx = buildCourse(cfg.lang)[cfg.lesson.idx + 1]; if (nx) startLesson(nx); return; }
+    const n = cfg?.lv?.n; if (n && n < 50) startLevel(LEVELS[n]);
+  });
   $('[data-back]').addEventListener('click', () => show(origin));
+  $<HTMLInputElement>('[name="hands"]').addEventListener('change', (e) => { prefs.hands = (e.target as HTMLInputElement).checked; savePrefs(); cu?.guide.show(prefs.hands); mark(); });
   $('[data-restart]').addEventListener('click', () => cfg && begin(cfg));
   $<HTMLInputElement>('[name="keys"]').addEventListener('change', (e) => { prefs.keys = (e.target as HTMLInputElement).checked; savePrefs(); kbEl.hidden = !prefs.keys || ended; });
 

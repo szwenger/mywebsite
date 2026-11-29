@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   rng, makeText, LEVELS, KINDS, starsFor, isUnlocked, Engine, summarize, emptyStore, sanitize, record,
   histogram, movingAvg, calendar, keyRows, weakKeys, slowKeys, totals, levelText, exportJson, parseImport, merge, backupAdvice,
+  lettersText, recordLesson,
 } from '../src/tools/typing/logic.ts';
 import { ORDER, ROWS, WORDS, SENTENCES } from '../src/tools/typing/words.ts';
 
@@ -299,4 +300,21 @@ test('store v2: ids named like Object members never touch prototypes', () => {
   assert.equal(Object.keys(a.badges).length, 0);
   assert.equal(Object.prototype.stars, undefined);
   assert.equal(({}).constructor.stars, undefined);
+});
+
+test('lettersText is what makeText letters uses, and a two-key set terminates', () => {
+  for (const lang of ['en', 'de', 'ru']) {
+    assert.equal(makeText('letters', lang, 20, rng(7), 6), lettersText(lang, ORDER[lang].slice(0, 6), 20, rng(7)));
+  }
+  const t = lettersText('en', 'fj', 12, rng(1));
+  assert.equal(t.split(' ').length, 12);
+  assert.ok(/^[fj ]+$/.test(t));
+});
+
+test('recordLesson keeps the best of each field and counts tries', () => {
+  const st = emptyStore();
+  assert.equal(recordLesson(st, 'en.u1.01', { wpm: 10, acc: 90 }, 30, 95), 3);
+  assert.deepEqual(st.course['en.u1.01'], { stars: 3, wpm: 30, acc: 95, tries: 1 });
+  assert.equal(recordLesson(st, 'en.u1.01', { wpm: 10, acc: 90 }, 8, 80), 0);
+  assert.deepEqual(st.course['en.u1.01'], { stars: 3, wpm: 30, acc: 95, tries: 2 });
 });

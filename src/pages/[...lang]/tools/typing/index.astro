@@ -27,6 +27,7 @@ const s = {
     backupH: 'Backup', backupHelp: 'Save your results as a file to keep them or move them to another device. Importing adds to what is already here and never removes anything.', export: 'Export data', import: 'Import data', imported: 'Imported: {n} new runs. Levels and key statistics merged.', importBad: 'This file is not a typing trainer export.', exportEmpty: 'Nothing to export yet.',
     fileH: 'Backup file', fileHelp: 'Pick a file once and this browser keeps it up to date after every run. Chrome and Edge on a computer only.', fileOn: 'Keep a backup file', fileOff: 'Stop updating the file', fileReconnect: 'Reconnect backup file', fileState: 'Backup file: {name}', fileNeeds: 'Backup file: {name}. Click Reconnect so the browser may write to it again.', fileFail: 'Could not write the backup file. Your results are still saved in this browser.',
     syncH: 'Sync link', syncHelp: 'Copy a link that carries your results in its address, open it on another device and choose to merge. The link is never sent anywhere, but it contains your results, so keep it to yourself.', syncCopy: 'Copy sync link', syncCopied: 'Link copied. Open it on your other device.', syncCopyFail: 'Your browser blocked copying. Select the link here:', syncQr: 'Show QR code', syncQrBig: 'Too much data for a QR code. Use the link instead.', syncOffer: 'Runs in this link: {runs}. Levels with progress: {levels}. Merge them into this browser?', syncYes: 'Merge', syncNo: 'Not now', syncMerged: 'Merged: {n} new runs.', syncBad: 'This is not a valid sync link. Nothing was changed.', nudge: '{n} runs are not backed up yet. Export a file or copy a sync link.', manualH: 'Backup by hand', syncScan: 'Scan this with the camera of your other device.', stNever: 'Not backed up yet', stLast: 'Last backup {when}',
+    tabCourse: 'Course', courseHint: 'Short lessons that add a few keys at a time. A star unlocks the next lesson. Two and three stars need 20% and 40% more speed.', courseFail: 'The course could not be loaded. Reload the page and try again.', courseDone: 'You have finished the course. Replay any lesson, or try the levels.', continue: 'Continue', unitN: 'Unit {n}', lessonN: 'Lesson {n}', lessonsSum: '{done} of {total} lessons, {stars} stars', introStart: 'Start the lesson', introBack: 'Back to the course', handsLabel: 'Show the hands', nextLesson: 'Next lesson', passedLesson: 'Lesson passed.', newKeys: 'New keys', useFinger: 'Finger for {key}: {finger}', shiftWith: 'Shift: {finger}', lockedLesson: 'Locked: earn a star on lesson {n} first', unlockAllC: 'Unlock all lessons and levels', cu1: 'Home row', cd1: 'Rest your fingers on the middle row and learn it key by key.', cu2: 'Top row', cd2: 'Reach up from the home row, one finger group at a time.', cu3: 'Bottom row', cd3: 'Reach down, one finger group at a time.', cu4: 'Capital letters', cd4: 'Hold Shift with the little finger of the other hand.', cu5: 'Punctuation', cd5: 'Commas, full stops, quotation marks and brackets.', cu6: 'Number row', cd6: 'The long reach to the numbers, without looking.', cu7: 'Symbols and code', cd7: 'The shifted number keys, then short lines of code.', cu8: 'Words', cd8: 'Common and long words at a steady pace.', cu9: 'Text and endurance', cd9: 'Whole sentences, then tests of one to two minutes.', type_intro: 'New keys', type_drill: 'Drill', type_words: 'Words', type_text: 'Text', type_review: 'Review', type_test: 'Test', fn_L1: 'left thumb', fn_L2: 'left index finger', fn_L3: 'left middle finger', fn_L4: 'left ring finger', fn_L5: 'left little finger', fn_R1: 'right thumb', fn_R2: 'right index finger', fn_R3: 'right middle finger', fn_R4: 'right ring finger', fn_R5: 'right little finger', adv_keys: 'Rest your fingers on the home row. Look at the text, not at your hands, and press each key with the finger shown.', adv_shiftL: 'Hold Shift with your left little finger for letters typed by the right hand. Let go before the next letter.', adv_shiftR: 'Hold Shift with your right little finger for letters typed by the left hand.', adv_punct: 'Punctuation sits at the right edge. Reach with your right little finger and come back to the home row each time.', adv_quotes: 'Quotation marks and brackets need Shift. Hold Shift with the little finger of the other hand.', adv_symbols: 'These sit on the number row and need Shift. Take your time: accuracy first.',
     wpm: 'wpm', net: 'Net', raw: 'Raw', second: 'Second {n}', mistakes: '{n} mistakes', mistakesLegend: 'Mistakes', runChart: 'Speed for every second of this run', trend: 'Speed of every run', eachRun: 'Each run', avg10: 'Average of the last 10',
     hist: 'Number of runs per speed band', runs: 'Runs', runsN: '{n} runs', calendar: 'Minutes typed per day', minutes: '{n} min', noTyping: 'no typing', days: 'Mon,Tue,Wed,Thu,Fri,Sat,Sun', less: 'Less', more: 'More',
     acc: 'accuracy', noData: 'no data yet', mistakesWord: 'mistakes', pressed: '{n} presses', slowKey: 'Slow', fastKey: 'Fast', fewMistakes: 'Few mistakes', manyMistakes: 'Many mistakes',
@@ -51,6 +52,7 @@ const s = {
     backupH: 'Sicherung', backupHelp: 'Speichere deine Ergebnisse als Datei, um sie aufzubewahren oder auf ein anderes Gerät zu übertragen. Beim Import wird zu den vorhandenen Daten hinzugefügt, nichts wird entfernt.', export: 'Daten exportieren', import: 'Daten importieren', imported: 'Importiert: {n} neue Durchgänge. Level und Tastenstatistik zusammengeführt.', importBad: 'Diese Datei ist kein Export des Tipptrainers.', exportEmpty: 'Noch nichts zu exportieren.',
     fileH: 'Sicherungsdatei', fileHelp: 'Wähle einmal eine Datei aus, dann hält dieser Browser sie nach jedem Durchgang aktuell. Nur Chrome und Edge am Computer.', fileOn: 'Sicherungsdatei anlegen', fileOff: 'Datei nicht mehr aktualisieren', fileReconnect: 'Sicherungsdatei erneut verbinden', fileState: 'Sicherungsdatei: {name}', fileNeeds: 'Sicherungsdatei: {name}. Klicke auf „Erneut verbinden“, damit der Browser wieder hineinschreiben darf.', fileFail: 'Die Sicherungsdatei konnte nicht geschrieben werden. Deine Ergebnisse sind weiterhin in diesem Browser gespeichert.',
     syncH: 'Sync-Link', syncHelp: 'Kopiere einen Link, der deine Ergebnisse in der Adresse trägt, öffne ihn auf einem anderen Gerät und wähle Zusammenführen. Der Link wird nirgends hingeschickt, enthält aber deine Ergebnisse, behalte ihn also für dich.', syncCopy: 'Sync-Link kopieren', syncCopied: 'Link kopiert. Öffne ihn auf deinem anderen Gerät.', syncCopyFail: 'Dein Browser hat das Kopieren blockiert. Markiere den Link hier:', syncQr: 'QR-Code anzeigen', syncQrBig: 'Zu viele Daten für einen QR-Code. Nimm stattdessen den Link.', syncOffer: 'Durchgänge im Link: {runs}. Level mit Fortschritt: {levels}. In diesen Browser zusammenführen?', syncYes: 'Zusammenführen', syncNo: 'Nicht jetzt', syncMerged: 'Zusammengeführt: {n} neue Durchgänge.', syncBad: 'Das ist kein gültiger Sync-Link. Es wurde nichts geändert.', nudge: '{n} Durchgänge sind noch nicht gesichert. Exportiere eine Datei oder kopiere einen Sync-Link.', manualH: 'Von Hand sichern', syncScan: 'Scanne das mit der Kamera deines anderen Geräts.', stNever: 'Noch nicht gesichert', stLast: 'Letzte Sicherung {when}',
+    tabCourse: 'Kurs', courseHint: 'Kurze Lektionen, die jeweils ein paar Tasten dazunehmen. Ein Stern schaltet die nächste Lektion frei. Zwei und drei Sterne brauchen 20 % und 40 % mehr Tempo.', courseFail: 'Der Kurs konnte nicht geladen werden. Lade die Seite neu und versuche es nochmal.', courseDone: 'Du hast den Kurs abgeschlossen. Wiederhole eine Lektion oder probiere die Level.', continue: 'Weiter', unitN: 'Einheit {n}', lessonN: 'Lektion {n}', lessonsSum: '{done} von {total} Lektionen, {stars} Sterne', introStart: 'Lektion starten', introBack: 'Zurück zum Kurs', handsLabel: 'Hände anzeigen', nextLesson: 'Nächste Lektion', passedLesson: 'Lektion geschafft.', newKeys: 'Neue Tasten', useFinger: 'Finger für {key}: {finger}', shiftWith: 'Shift: {finger}', lockedLesson: 'Gesperrt: hol erst einen Stern in Lektion {n}', unlockAllC: 'Alle Lektionen und Level freischalten', cu1: 'Grundreihe', cd1: 'Lege die Finger auf die mittlere Reihe und lerne sie Taste für Taste.', cu2: 'Obere Reihe', cd2: 'Greife von der Grundreihe nach oben, Fingergruppe für Fingergruppe.', cu3: 'Untere Reihe', cd3: 'Greife nach unten, Fingergruppe für Fingergruppe.', cu4: 'Großbuchstaben', cd4: 'Halte Shift mit dem kleinen Finger der anderen Hand.', cu5: 'Satzzeichen', cd5: 'Kommas, Punkte, Anführungszeichen und Klammern.', cu6: 'Zahlenreihe', cd6: 'Der weite Weg zu den Zahlen, ohne hinzusehen.', cu7: 'Zeichen und Code', cd7: 'Die Shift-Zeichen der Zahlenreihe, dann kurze Codezeilen.', cu8: 'Wörter', cd8: 'Häufige und lange Wörter im gleichmäßigen Tempo.', cu9: 'Text und Ausdauer', cd9: 'Ganze Sätze, dann Tests von ein bis zwei Minuten.', type_intro: 'Neue Tasten', type_drill: 'Übung', type_words: 'Wörter', type_text: 'Text', type_review: 'Wiederholung', type_test: 'Test', fn_L1: 'linker Daumen', fn_L2: 'linker Zeigefinger', fn_L3: 'linker Mittelfinger', fn_L4: 'linker Ringfinger', fn_L5: 'linker kleiner Finger', fn_R1: 'rechter Daumen', fn_R2: 'rechter Zeigefinger', fn_R3: 'rechter Mittelfinger', fn_R4: 'rechter Ringfinger', fn_R5: 'rechter kleiner Finger', adv_keys: 'Lege die Finger auf die Grundreihe. Schau auf den Text, nicht auf die Hände, und drücke jede Taste mit dem angezeigten Finger.', adv_shiftL: 'Halte Shift mit dem linken kleinen Finger für Buchstaben der rechten Hand. Lass ihn los, bevor der nächste Buchstabe kommt.', adv_shiftR: 'Halte Shift mit dem rechten kleinen Finger für Buchstaben der linken Hand.', adv_punct: 'Satzzeichen liegen am rechten Rand. Greife mit dem rechten kleinen Finger und kehre danach zur Grundreihe zurück.', adv_quotes: 'Anführungszeichen und Klammern brauchen Shift. Halte Shift mit dem kleinen Finger der anderen Hand.', adv_symbols: 'Diese Zeichen liegen auf der Zahlenreihe und brauchen Shift. Lass dir Zeit: erst Genauigkeit.',
     wpm: 'WPM', net: 'Netto', raw: 'Brutto', second: 'Sekunde {n}', mistakes: '{n} Fehler', mistakesLegend: 'Fehler', runChart: 'Tempo für jede Sekunde dieses Durchgangs', trend: 'Tempo jedes Durchgangs', eachRun: 'Jeder Durchgang', avg10: 'Schnitt der letzten 10',
     hist: 'Anzahl der Durchgänge pro Tempo-Bereich', runs: 'Durchgänge', runsN: '{n} Durchgänge', calendar: 'Getippte Minuten pro Tag', minutes: '{n} Min.', noTyping: 'nicht getippt', days: 'Mo,Di,Mi,Do,Fr,Sa,So', less: 'Weniger', more: 'Mehr',
     acc: 'Genauigkeit', noData: 'noch keine Daten', mistakesWord: 'Fehler', pressed: '{n} Anschläge', slowKey: 'Langsam', fastKey: 'Schnell', fewMistakes: 'Wenige Fehler', manyMistakes: 'Viele Fehler',
@@ -75,6 +77,7 @@ const s = {
     backupH: 'Резервная копия', backupHelp: 'Сохраните результаты в файл, чтобы не потерять их или перенести на другое устройство. Импорт добавляет данные к имеющимся и ничего не удаляет.', export: 'Экспорт данных', import: 'Импорт данных', imported: 'Импортировано: новых попыток {n}. Уровни и статистика клавиш объединены.', importBad: 'Этот файл не является экспортом тренажёра.', exportEmpty: 'Пока нечего экспортировать.',
     fileH: 'Файл резервной копии', fileHelp: 'Выберите файл один раз, и браузер будет обновлять его после каждой попытки. Только Chrome и Edge на компьютере.', fileOn: 'Вести файл копии', fileOff: 'Больше не обновлять файл', fileReconnect: 'Подключить файл заново', fileState: 'Файл копии: {name}', fileNeeds: 'Файл копии: {name}. Нажмите «Подключить заново», чтобы браузер снова мог писать в него.', fileFail: 'Не удалось записать файл копии. Результаты по-прежнему сохранены в этом браузере.',
     syncH: 'Ссылка синхронизации', syncHelp: 'Скопируйте ссылку, в адресе которой лежат ваши результаты, откройте её на другом устройстве и выберите «Объединить». Ссылка никуда не отправляется, но содержит ваши результаты, поэтому не передавайте её другим.', syncCopy: 'Скопировать ссылку', syncCopied: 'Ссылка скопирована. Откройте её на другом устройстве.', syncCopyFail: 'Браузер заблокировал копирование. Выделите ссылку здесь:', syncQr: 'Показать QR-код', syncQrBig: 'Слишком много данных для QR-кода. Используйте ссылку.', syncOffer: 'Попыток в ссылке: {runs}. Уровней с прогрессом: {levels}. Объединить с данными в этом браузере?', syncYes: 'Объединить', syncNo: 'Не сейчас', syncMerged: 'Объединено: новых попыток {n}.', syncBad: 'Это не рабочая ссылка синхронизации. Ничего не изменено.', nudge: 'Не сохранено в копию: попыток {n}. Экспортируйте файл или скопируйте ссылку синхронизации.', manualH: 'Копия вручную', syncScan: 'Отсканируйте это камерой другого устройства.', stNever: 'Копии ещё нет', stLast: 'Последняя копия {when}',
+    tabCourse: 'Курс', courseHint: 'Короткие уроки, в каждом несколько новых клавиш. Звезда открывает следующий урок. Для двух и трёх звёзд скорость выше на 20% и 40%.', courseFail: 'Не удалось загрузить курс. Обновите страницу и попробуйте снова.', courseDone: 'Вы прошли курс. Повторите любой урок или попробуйте уровни.', continue: 'Продолжить', unitN: 'Раздел {n}', lessonN: 'Урок {n}', lessonsSum: 'уроков: {done} из {total}, звёзд: {stars}', introStart: 'Начать урок', introBack: 'Назад к курсу', handsLabel: 'Показывать руки', nextLesson: 'Следующий урок', passedLesson: 'Урок пройден.', newKeys: 'Новые клавиши', useFinger: 'Палец для {key}: {finger}', shiftWith: 'Shift: {finger}', lockedLesson: 'Закрыто: сначала получите звезду в уроке {n}', unlockAllC: 'Открыть все уроки и уровни', cu1: 'Домашний ряд', cd1: 'Положите пальцы на средний ряд и выучите его клавиша за клавишей.', cu2: 'Верхний ряд', cd2: 'Тянитесь вверх от домашнего ряда, по группам пальцев.', cu3: 'Нижний ряд', cd3: 'Тянитесь вниз, по группам пальцев.', cu4: 'Заглавные буквы', cd4: 'Держите Shift мизинцем другой руки.', cu5: 'Знаки препинания', cd5: 'Запятые, точки, кавычки и скобки.', cu6: 'Ряд цифр', cd6: 'Далёкий путь к цифрам, не глядя на клавиатуру.', cu7: 'Символы и код', cd7: 'Знаки на цифровом ряду с Shift, затем короткие строки кода.', cu8: 'Слова', cd8: 'Частые и длинные слова в ровном темпе.', cu9: 'Текст и выносливость', cd9: 'Целые предложения, затем тесты на одну-две минуты.', type_intro: 'Новые клавиши', type_drill: 'Упражнение', type_words: 'Слова', type_text: 'Текст', type_review: 'Повторение', type_test: 'Тест', fn_L1: 'левый большой палец', fn_L2: 'левый указательный', fn_L3: 'левый средний', fn_L4: 'левый безымянный', fn_L5: 'левый мизинец', fn_R1: 'правый большой палец', fn_R2: 'правый указательный', fn_R3: 'правый средний', fn_R4: 'правый безымянный', fn_R5: 'правый мизинец', adv_keys: 'Положите пальцы на домашний ряд. Смотрите на текст, а не на руки, и нажимайте каждую клавишу показанным пальцем.', adv_shiftL: 'Держите Shift левым мизинцем для букв правой руки. Отпускайте его перед следующей буквой.', adv_shiftR: 'Держите Shift правым мизинцем для букв левой руки.', adv_punct: 'Знаки препинания лежат у правого края. Тянитесь правым мизинцем и каждый раз возвращайтесь на домашний ряд.', adv_quotes: 'Для кавычек и скобок нужен Shift. Держите его мизинцем другой руки.', adv_symbols: 'Эти знаки лежат на цифровом ряду и требуют Shift. Не спешите: сначала точность.',
     wpm: 'WPM', net: 'Чистая', raw: 'Общая', second: 'Секунда {n}', mistakes: 'ошибок: {n}', mistakesLegend: 'Ошибки', runChart: 'Скорость по секундам этой попытки', trend: 'Скорость каждой попытки', eachRun: 'Каждая попытка', avg10: 'Среднее за последние 10',
     hist: 'Число попыток по диапазонам скорости', runs: 'Попытки', runsN: 'попыток: {n}', calendar: 'Минуты набора по дням', minutes: '{n} мин', noTyping: 'без набора', days: 'Пн,Вт,Ср,Чт,Пт,Сб,Вс', less: 'Меньше', more: 'Больше',
     acc: 'точность', noData: 'данных пока нет', mistakesWord: 'ошибок', pressed: 'нажатий: {n}', slowKey: 'Медленно', fastKey: 'Быстро', fewMistakes: 'Мало ошибок', manyMistakes: 'Много ошибок',
@@ -99,6 +102,7 @@ const kinds = ['words', 'long', 'caps', 'punct', 'numbers', 'sentences', 'code',
     <div class="tt-bar">
       <div class="tt-tabs" role="tablist" aria-label={s.tabs}>
         <button type="button" role="tab" data-tab="quick" aria-selected="true">{s.tabQuick}</button>
+        <button type="button" role="tab" data-tab="course" aria-selected="false">{s.tabCourse}</button>
         <button type="button" role="tab" data-tab="levels" aria-selected="false">{s.tabLevels}</button>
         <button type="button" role="tab" data-tab="stats" aria-selected="false">{s.tabStats}</button>
       </div>
@@ -114,6 +118,25 @@ const kinds = ['words', 'long', 'caps', 'punct', 'numbers', 'sentences', 'code',
       </div>
       <p class="meta">{s.quickHint}</p>
       <div class="actions"><button type="button" class="btn" data-start>{s.start}</button></div>
+    </section>
+
+    <section class="card pane" data-view="course" hidden>
+      <div data-course-main>
+        <div class="row">
+          <button type="button" class="btn" data-course-continue>{s.continue}</button>
+          <label class="check"><input type="checkbox" name="call" />{s.unlockAllC}</label>
+        </div>
+        <p class="meta">{s.courseHint}</p>
+        <p class="note bad" data-course-fail hidden>{s.courseFail}</p>
+        <div data-course-map></div>
+      </div>
+      <div class="tt-intro" data-course-intro hidden>
+        <div data-intro-body></div>
+        <div class="actions">
+          <button type="button" class="btn" data-course-go>{s.introStart}</button>
+          <button type="button" class="btn alt" data-course-back>{s.introBack}</button>
+        </div>
+      </div>
     </section>
 
     <section class="card pane" data-view="levels" hidden>
@@ -219,6 +242,10 @@ const kinds = ['words', 'long', 'caps', 'punct', 'numbers', 'sentences', 'code',
         <button type="button" class="tt-hint" data-hint>{s.hint}</button>
       </div>
       <div class="tt-kb" data-kb></div>
+      <div class="tt-hands" data-hands hidden>
+        <div data-hands-fig></div>
+        <label class="check"><input type="checkbox" name="hands" checked />{s.handsLabel}</label>
+      </div>
       <label class="check" data-keys-label><input type="checkbox" name="keys" checked />{s.showKeys}</label>
 
       <div class="tt-result" data-result hidden>
@@ -254,6 +281,8 @@ const kinds = ['words', 'long', 'caps', 'punct', 'numbers', 'sentences', 'code',
   .tt-tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); }
   .tt-tabs button { padding: 8px 16px; border: 0; border-radius: 99px; background: none; color: var(--muted); font: inherit; font-size: .92rem; font-weight: 500; cursor: pointer; }
   .tt-tabs button:hover { color: var(--fg); }
+  @media (max-width: 480px) { .tt-tabs { display: flex; width: 100%; } .tt-tabs button { flex: 1 1 auto; min-width: 0; padding: 10px 6px; font-size: .84rem; white-space: nowrap; } }
+  @media (max-width: 400px) { .tt-tabs button { padding-inline: 3px; font-size: .78rem; } }
   .tt-tabs button[aria-selected='true'] { background: var(--accent-strong); color: #fff; }
   .tt-lang { min-width: 170px; }
   .tt-stars { font-variant-numeric: tabular-nums; color: var(--accent-ink); }
@@ -269,6 +298,31 @@ const kinds = ['words', 'long', 'caps', 'punct', 'numbers', 'sentences', 'code',
   .tt-grid .lv small { color: var(--muted); font-size: .72rem; display: inline-flex; align-items: center; gap: 4px; min-height: 1.2em; }
   .tt-grid .lv:not(:disabled):hover { border-color: var(--accent); transform: translateY(-2px); }
   .tt-grid .lv:disabled { opacity: .5; cursor: not-allowed; }
+
+  .tt-unit { margin-top: 22px; }
+  .tt-unit h2 { margin: 0; font: 600 1rem/1.3 var(--display); letter-spacing: -.01em; }
+  .tt-unit .meta { margin: 2px 0 0; }
+  .tt-unit .sum { margin: 0 0 10px; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+  .tt-grid .lv { grid-template-columns: minmax(0, 1fr); }
+  .tt-grid .lv .ty { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .68rem; color: var(--muted); line-height: 1.2; }
+  .tt-grid .lv.sel { border-color: var(--accent); }
+  .tt-intro { display: grid; gap: 18px; }
+  .tt-intro h2 { margin: 0; font: 600 1.15rem/1.3 var(--display); letter-spacing: -.01em; }
+  .tt-intro p { margin: 0; max-width: 62ch; }
+  .tt-intro [data-intro-body] { display: grid; gap: 18px; }
+  .tt-newkeys { display: flex; flex-wrap: wrap; gap: 14px 16px; }
+  .tt-newkeys figure { margin: 0; display: grid; justify-items: center; gap: 6px; text-align: center; min-width: 5.5em; max-width: 9em; }
+  .tt-newkeys .key { width: 3.2rem; height: 3.2rem; font-size: 1.3rem; border-radius: 8px; color: var(--fg); border-color: var(--accent); }
+  .tt-newkeys figcaption { font-size: .8rem; line-height: 1.3; color: var(--muted); }
+  .tt-hands { display: grid; gap: 8px; justify-items: start; margin-top: 12px; }
+  .tt-hands [data-hands-fig] { display: grid; gap: 4px; justify-items: center; width: 100%; }
+  .tt-hands .cap { margin: 0; min-height: 1.4em; font-size: .85rem; color: var(--muted); text-align: center; }
+  .tt-intro .tt-hands { margin-top: 0; justify-items: start; }
+  svg.hd { width: 100%; max-width: 340px; height: auto; }
+  .hd-p, .hd-f { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; transition: fill .15s; }
+  .hd-p { stroke: none; }
+  .hd .on { fill: var(--accent-strong); stroke: var(--accent); }
+  .hd .sh { fill: var(--tt-2); stroke: var(--tt-2); }
 
   .tt-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: start; justify-content: space-between; }
   .tt-head .meta { margin: 2px 0 0; }
@@ -394,5 +448,5 @@ const kinds = ['words', 'long', 'caps', 'punct', 'numbers', 'sentences', 'code',
     .tt-kb .kr { gap: 3px; margin-left: calc(var(--off, 0) * 2.2em); }
     .tt .key.space { width: 10em; }
   }
-  @media (prefers-reduced-motion: reduce) { .tt-inner, .tt-grid .lv { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .tt-inner, .tt-grid .lv, .hd-f { transition: none; } }
 </style>

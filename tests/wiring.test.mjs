@@ -10,7 +10,7 @@ const page = (lang, slug) => { const u = new URL(`${lang === 'en' ? '' : lang + 
 const attrs = (html) => new Set([...html.matchAll(/\sdata-([a-z0-9-]+)(?=[\s=>/])/g)].map((m) => m[1]));
 
 /** Attributes that only the scripts create (rows, cells, popovers), so the page never contains them. */
-const BUILT_BY_SCRIPT = new Set(['field', 'i', 'k', 'tip', 'cat']);
+const BUILT_BY_SCRIPT = new Set(['field', 'i', 'k', 'tip', 'cat', 'f']);
 
 for (const { slug } of tools) {
   test(`${slug}: every [data-*] selector in its scripts is in the page, and en, de and ru have the same data-* names`, () => {

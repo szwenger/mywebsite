@@ -53,15 +53,22 @@ function marked(r: () => number, w: string) {
   return w + pick(r, [',', '.']);
 }
 
+/** `words` words made only of the characters in `set` (real words when enough exist, else made-up ones). Repeat a character in `set` to make it more likely. */
+export function lettersText(lang: L, set: string, words: number, r: () => number): string {
+  const uniq = new Set(set);
+  const real = WORDS[lang].filter((w) => w.length >= 2 && [...w].every((c) => uniq.has(c)));
+  const out: string[] = [];
+  while (out.length < words) out.push(real.length > 8 && r() < .5 ? pick(r, real) : pseudo(r, set));
+  return out.join(' ');
+}
+
 /** Text of about `words` words. `letters` limits kind 'letters' to the first n letters of the teaching order. */
 export function makeText(kind: Kind, lang: L, words: number, r: () => number, letters = 0): string {
   const pool = WORDS[lang];
   const out: string[] = [];
   const need = (n: number) => out.length < n;
   if (kind === 'letters') {
-    const set = ORDER[lang].slice(0, letters || ORDER[lang].length);
-    const real = pool.filter((w) => w.length >= 2 && [...w].every((c) => set.includes(c)));
-    while (need(words)) out.push(real.length > 8 && r() < .5 ? pick(r, real) : pseudo(r, set));
+    return lettersText(lang, ORDER[lang].slice(0, letters || ORDER[lang].length), words, r);
   } else if (kind === 'sentences') {
     let n = 0;
     while (n < words) { const s = pick(r, SENTENCES[lang]); out.push(s); n += s.split(' ').length; }
@@ -122,7 +129,7 @@ export function buildLevels(): Level[] {
 export const LEVELS = buildLevels();
 
 /** 0 to 3 stars: 1 reaches the goal (speed and accuracy), 2 and 3 need 20% and 40% more speed at the same accuracy. */
-export function starsFor(lv: Level, wpm: number, acc: number): 0 | 1 | 2 | 3 {
+export function starsFor(lv: Pick<Level, 'wpm' | 'acc'>, wpm: number, acc: number): 0 | 1 | 2 | 3 {
   if (acc < lv.acc || wpm < lv.wpm) return 0;
   return wpm >= lv.wpm * 1.4 ? 3 : wpm >= lv.wpm * 1.2 ? 2 : 1;
 }
@@ -196,7 +203,7 @@ export function summarize(e: Engine, ms: number): Summary {
 // ---- stored statistics ----
 
 export interface Run {
-  t: number; lang: L; mode: 'quick' | 'level'; level?: number; kind: Kind;
+  t: number; lang: L; mode: 'quick' | 'level' | 'course'; level?: number; lesson?: string; kind: Kind;
   secs: number; wpm: number; raw: number; acc: number; chars: number; errors: number; ms: number;
   net?: number[]; rawSeries?: number[]; errSeries?: number[];
 }
@@ -253,6 +260,17 @@ export function record(st: Store, run: Run, keys: Record<string, Key>, lv?: Leve
   b.stars = Math.max(b.stars, stars);
   b.wpm = Math.max(b.wpm, run.wpm);
   b.acc = Math.max(b.acc, run.acc);
+  return stars;
+}
+
+/** The best of a course lesson after a finished run; returns the stars this run earned. */
+export function recordLesson(st: Store, id: string, goal: { wpm: number; acc: number }, wpm: number, acc: number): number {
+  const stars = starsFor(goal, wpm, acc);
+  const b = (st.course[id] ??= { stars: 0, wpm: 0, acc: 0, tries: 0 });
+  b.tries++;
+  b.stars = Math.max(b.stars, stars);
+  b.wpm = Math.max(b.wpm, wpm);
+  b.acc = Math.max(b.acc, acc);
   return stars;
 }
 
