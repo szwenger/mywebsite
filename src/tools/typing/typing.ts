@@ -9,6 +9,8 @@ import { download, slideIn } from '../dom';
 import { calChart, histChart, keyboard, runChart, trendChart, type Labels } from './charts';
 import { ROWS, type L } from './words';
 import { AREAS, benchText, buildCourse, lessonText, placed, type Lesson } from './course';
+import { award, badgeName, BADGES } from './progress';
+import { badgeHue, badgeIcon } from './badges';
 
 const root = document.querySelector<HTMLElement>('[data-typing]');
 if (root) init(root);
@@ -26,7 +28,7 @@ function init(root: HTMLElement) {
   const read = (k: string): unknown => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { storable = false; return null; } };
   const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { storable = false; $('[data-nostore]').hidden = false; } };
   const store: Store = sanitize(read(SKEY));
-  const saved = (read(PKEY) ?? {}) as Partial<{ lang: L; limit: string; kind: Kind; keys: boolean; hands: boolean }>;
+  const saved = (read(PKEY) ?? {}) as Partial<{ lang: L; limit: string; kind: Kind; keys: boolean; hands: boolean; goal: number }>;
   const prefs = {
     lang: (['en', 'de', 'ru'].includes(saved.lang as string) ? saved.lang : pageLang) as L,
     limit: saved.limit ?? '30s',
@@ -34,6 +36,8 @@ function init(root: HTMLElement) {
     keys: saved.keys !== false,
     /** the finger guide in course lessons; unset = on in the first three units */
     hands: typeof saved.hands === 'boolean' ? saved.hands : undefined,
+    /** minutes a day the Course strip measures against */
+    goal: [5, 10, 15, 20, 30].includes(saved.goal as number) ? (saved.goal as number) : 10,
   };
   if (!storable) $('[data-nostore]').hidden = false;
   const savePrefs = () => write(PKEY, prefs);
@@ -114,7 +118,7 @@ function init(root: HTMLElement) {
   function showCourse() {
     if (cu) return cu.render();
     cuLoad ??= import('./course-ui').then((m) => {
-      cu = m.mountCourse({ host: $('[data-view="course"]'), hands: $('[data-hands]'), s, lang: () => prefs.lang, store, start: startLesson });
+      cu = m.mountCourse({ host: $('[data-view="course"]'), hands: $('[data-hands]'), s, lang: () => prefs.lang, store, start: startLesson, goal: () => prefs.goal, setGoal: (n) => { prefs.goal = n; savePrefs(); } });
       if (view === 'course') cu.render();
     }).catch(() => { cuLoad = null; $('[data-course-fail]').hidden = false; });
   }
@@ -238,6 +242,7 @@ function init(root: HTMLElement) {
     const sum = summarize(engine, Math.max(ms, 1));
     const before = store.runs.reduce((m, r) => Math.max(m, r.wpm), 0);
     const real = sum.chars >= 10;
+    let fresh: string[] = [];
     if (real) {
       const run: Run = {
         t: Date.now(), lang: c.lang, mode: c.mode, lesson: c.lesson?.id, kind: c.kind, secs: c.secs, wpm: sum.wpm, raw: sum.raw, acc: sum.acc,
@@ -246,6 +251,7 @@ function init(root: HTMLElement) {
       record(store, run, sum.keys);
       if (c.lesson) recordLesson(store, c.lesson.id, c.lesson, sum.wpm, sum.acc);
       if (c.bench !== undefined) recordBench(store, c.lang, AREAS[c.bench], sum.wpm, sum.acc, run.t);
+      fresh = award(store, run.t);
       save();
     }
     updateNudge();
@@ -278,6 +284,9 @@ function init(root: HTMLElement) {
     } else if (!real) { verdict.className = 'note'; verdict.textContent = s.tooShort; verdict.hidden = false; }
     else if (sum.wpm > before && before > 0) { verdict.className = 'note good'; verdict.textContent = s.newBest; verdict.hidden = false; }
     else verdict.hidden = true;
+    const badge = $('[data-badge]');
+    badge.hidden = !fresh.length;
+    if (fresh.length) badge.textContent = fill(s.newBadge, { name: fresh.map((id) => badgeName(s, id)).join(' · ') });
     $('[data-run-chart]').innerHTML = runChart(sum.net, sum.rawSeries, sum.errSeries, s);
     (nextBtn.hidden ? $('[data-retry]') : nextBtn).focus({ preventScroll: true });
     root.scrollIntoView({ block: 'nearest' });
@@ -324,6 +333,15 @@ function init(root: HTMLElement) {
     $('[data-weak]').classList.add('err');
     list('[data-weak]', weak.map((r) => ({ ch: r.ch, label: `${Math.round(r.errRate * 1000) / 10}%`, p: r.errRate / (weak[0]?.errRate || 1) })));
     list('[data-slow]', slow.map((r) => ({ ch: r.ch, label: `${Math.round(12000 / r.ms)} ${s.wpm}`, p: r.ms / (slow[0]?.ms || 1) })));
+    const dateOf = (t: number, year: boolean) => new Date(t).toLocaleDateString(pageLang, year ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+    const thisYear = new Date().getFullYear(), esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    $('[data-badges]').innerHTML = BADGES.map((id) => {
+      const t = store.badges[id], name = esc(badgeName(s, id));
+      return t
+        ? `<li class="on ${badgeHue(id)}" aria-label="${name}, ${dateOf(t, true)}"><span class="medal">${badgeIcon(id)}</span><b>${name}</b><em>${dateOf(t, new Date(t).getFullYear() !== thisYear)}</em></li>`
+        : `<li class="off ${badgeHue(id)}" aria-label="${name}, ${esc(s.badgeLocked)}"><span class="medal">${badgeIcon(id)}</span><b>${name}</b></li>`;
+    }).join('');
+    $('[data-badge-count]').textContent = fill(s.badgeCount, { n: BADGES.filter((id) => store.badges[id]).length, total: BADGES.length });
     const lessons = buildCourse(prefs.lang), got = lessons.map((l) => store.course[l.id]?.stars ?? 0);
     $('[data-lvsum]').textContent = fill(s.lessonsSum, { done: got.filter((n) => n > 0).length, total: lessons.length, stars: got.reduce((a, b) => a + b, 0) });
   }

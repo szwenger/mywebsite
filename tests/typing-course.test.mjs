@@ -140,12 +140,13 @@ import { readFileSync, existsSync } from 'node:fs';
 const KEYS = [
   'tabCourse', 'courseHint', 'courseFail', 'courseDone', 'continue', 'unitN', 'lessonN', 'lessonsSum', 'introStart', 'introBack', 'handsLabel', 'nextLesson', 'passedLesson',
   'newKeys', 'useFinger', 'shiftWith', 'lockedLesson', 'placedLesson', 'benchBtn', 'benchHint', 'benchTitle', 'benchNext', 'benchPart', 'benchDone', 'benchSum', 'benchNone',
+  'weekLine', 'goalLabel', 'goalLine', 'nextBadge', 'gainLine', 'newBadge', 'badgesH', 'badgeCount', 'badgeLocked', 'bFirst', 'bUnit', 'bPerfect', 'bWpm', 'bHours', 'bWeeks', 'bBench',
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].flatMap((n) => [`cu${n}`, `cd${n}`]),
   ...['intro', 'drill', 'words', 'text', 'review', 'test'].map((t) => `type_${t}`),
   ...['L', 'R'].flatMap((h) => [1, 2, 3, 4, 5].map((n) => `fn_${h}${n}`)),
   ...['keys', 'shiftL', 'shiftR', 'punct', 'quotes', 'symbols'].map((a) => `adv_${a}`),
 ];
-const HOOKS = ['data-tab="course"', 'data-view="course"', 'data-course-map', 'data-course-continue', 'data-course-intro', 'data-course-go', 'data-course-back', 'data-hands', 'name="hands"', 'data-bench'];
+const HOOKS = ['data-tab="course"', 'data-view="course"', 'data-course-map', 'data-course-continue', 'data-course-intro', 'data-course-go', 'data-course-back', 'data-hands', 'name="hands"', 'data-bench', 'data-prog', 'name="goal"', 'data-goal-bar', 'data-badge', 'data-badges'];
 test('built page: course hooks and strings in en, de, ru', () => {
   const pages = {};
   for (const [lang, dir] of [['en', ''], ['de', 'de/'], ['ru', 'ru/']]) {
@@ -158,5 +159,10 @@ test('built page: course hooks and strings in en, de, ru', () => {
     for (const k of KEYS) assert.ok(typeof data[k] === 'string' && data[k] && data[k] !== 'undefined', `${lang}: string ${k}`);
     pages[lang] = data;
   }
-  for (const lang of ['de', 'ru']) for (const k of ['tabCourse', 'continue', 'introStart']) assert.notEqual(pages[lang][k], pages.en[k], `${lang} ${k} still English`);
+  for (const lang of ['de', 'ru']) for (const k of ['tabCourse', 'continue', 'introStart', 'weekLine', 'goalLabel', 'bFirst']) assert.notEqual(pages[lang][k], pages.en[k], `${lang} ${k} still English`);
+  for (const lang of ['en', 'de', 'ru']) {
+    const d = pages[lang];
+    for (const [k, ph] of [['weekLine', ['weeks', 'days']], ['goalLine', ['done', 'goal']], ['nextBadge', ['n', 'best']], ['gainLine', ['n']], ['newBadge', ['name']], ['bUnit', ['n']], ['bWpm', ['n']], ['bHours', ['n']], ['bWeeks', ['n']]])
+      for (const x of ph) assert.ok(d[k].includes(`{${x}}`), `${lang}: ${k} lacks {${x}}`);
+  }
 });

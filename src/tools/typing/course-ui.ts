@@ -1,6 +1,7 @@
 // Course tab: the lesson map, the intro card for new keys and the finger guide on the typing stage. Loaded when the Course tab is first opened.
 import { AREAS, BENCH_KIND, buildCourse, continueAt, lessonUnlocked, placed, stepFor, unitStats, UNITS, type Lesson, type Step } from './course';
 import { handsSvg } from './hands';
+import { bestWpm, gain, nextWpm, todayMinutes, weekStreak } from './progress';
 import type { Labels } from './charts';
 import type { Store } from './logic';
 import type { L } from './words';
@@ -14,6 +15,9 @@ export interface CourseHost {
   lang: () => L;
   store: Store;
   start: (l: Lesson) => void;
+  /** the daily goal in minutes, kept in the page's preferences */
+  goal: () => number;
+  setGoal: (n: number) => void;
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -27,6 +31,26 @@ export function mountCourse(h: CourseHost) {
   const main = q('[data-course-main]'), map = q('[data-course-map]'), intro = q('[data-course-intro]'), body = q('[data-intro-body]');
   const goBtn = q<HTMLButtonElement>('[data-course-go]'), backBtn = q<HTMLButtonElement>('[data-course-back]');
   const benchSum = q('[data-bench-sum]');
+  const prog = q('[data-prog]'), goalSel = q<HTMLSelectElement>('[name="goal"]'), goalBar = q<HTMLProgressElement>('[data-goal-bar]');
+  goalSel.addEventListener('change', () => { h.setGoal(+goalSel.value); progress(); });
+
+  /** The quiet strip under Continue: week streak, today against the goal, the next speed badge, the gain. Nothing here ever gets worse when you skip a day. */
+  function progress() {
+    const runs = store.runs, now = Date.now();
+    prog.hidden = !runs.length;
+    if (!runs.length) return;
+    const wk = weekStreak(runs, now), goal = h.goal(), done = Math.round(todayMinutes(runs, now) * 10) / 10;
+    q('[data-prog-week]').textContent = fill(s.weekLine, { weeks: wk.weeks, days: Math.min(wk.days, 3) });
+    goalSel.value = String(goal);
+    goalBar.max = goal; goalBar.value = Math.min(done, goal);
+    q('[data-goal-txt]').textContent = fill(s.goalLine, { done: Math.round(done), goal });
+    const best = Math.round(bestWpm(runs)), next = nextWpm(best), g = gain(runs, now);
+    const nx = q('[data-prog-next]'), gn = q('[data-prog-gain]');
+    nx.hidden = next === null || best === 0;
+    if (!nx.hidden) nx.textContent = fill(s.nextBadge, { n: next ?? '', best });
+    gn.hidden = g === null;
+    if (g !== null) gn.textContent = fill(s.gainLine, { n: g });
+  }
 
   let lang = h.lang(), lessons = buildCourse(lang);
   const current = () => { const l = h.lang(); if (l !== lang) { lang = l; lessons = buildCourse(l); } return lessons; };
@@ -34,6 +58,7 @@ export function mountCourse(h: CourseHost) {
 
   function render() {
     closeIntro();
+    progress();
     const ls = current();
     const got = AREAS.map((a) => store.bench[`${lang}.${a}`]);
     benchSum.hidden = !got.some(Boolean);

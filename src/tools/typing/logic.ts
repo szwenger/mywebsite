@@ -171,11 +171,13 @@ export interface Store {
   bench: Record<string, Bench>;
   /** badge id to the time it was earned */
   badges: Record<string, number>;
+  /** milliseconds typed in all, kept apart from `runs` because those are capped */
+  typed: number;
   /** when progress was last saved outside the browser (export, backup file, sync link), 0 = never */
   lastBackup: number;
 }
 
-export const emptyStore = (): Store => ({ v: 2, runs: [], levels: {}, keys: { en: {}, de: {}, ru: {} }, course: {}, bench: {}, badges: {}, lastBackup: 0 });
+export const emptyStore = (): Store => ({ v: 2, runs: [], levels: {}, keys: { en: {}, de: {}, ru: {} }, course: {}, bench: {}, badges: {}, typed: 0, lastBackup: 0 });
 /** A benchmark part: speed and accuracy of one 30 second run, and when. */
 export interface Bench { wpm: number; acc: number; t: number }
 const BENCH_KEY = /^(en|de|ru)\.(words|text|num)$/;
@@ -199,6 +201,7 @@ export function sanitize(x: unknown): Store {
   if (o.course && typeof o.course === 'object') for (const [id, b] of Object.entries(o.course)) if (idOk(id) && validBest(b)) s.course[id] = b;
   if (o.bench && typeof o.bench === 'object') for (const [k, b] of Object.entries(o.bench)) if (BENCH_KEY.test(k) && validBench(b)) s.bench[k] = b;
   if (o.badges && typeof o.badges === 'object') for (const [id, t] of Object.entries(o.badges)) if (idOk(id) && num(t)) s.badges[id] = t;
+  s.typed = num(o.typed) && (o.typed as number) >= 0 ? (o.typed as number) : s.runs.reduce((p, r) => p + (num(r.ms) ? r.ms : 0), 0);
   if (num(o.lastBackup)) s.lastBackup = o.lastBackup as number;
   return s;
 }
@@ -211,6 +214,7 @@ function trim(st: Store) {
 /** Adds a finished run to the store: history (capped) and key statistics. */
 export function record(st: Store, run: Run, keys: Record<string, Key>): void {
   st.runs.push(run);
+  if (num(run.ms)) st.typed += run.ms;
   trim(st);
   const into = st.keys[run.lang];
   for (const [c, k] of Object.entries(keys)) {
@@ -252,7 +256,7 @@ export function movingAvg(a: number[], k: number) {
   return a.map((_, i) => { const w = a.slice(Math.max(0, i - k + 1), i + 1); return r1(w.reduce((p, c) => p + c, 0) / w.length); });
 }
 
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** The last `weeks` weeks as a grid (Monday first) ending with the week of `now`; `min` is the minutes typed that day. */
 export function calendar(runs: Run[], weeks: number, now: number) {
@@ -333,6 +337,7 @@ export function merge(a: Store, b: Store): number {
   }
   for (const [k, r] of Object.entries(b.bench)) if (BENCH_KEY.test(k) && validBench(r) && (!a.bench[k] || benchBetter(r, a.bench[k]))) a.bench[k] = r;
   for (const [id, t] of Object.entries(b.badges)) if (idOk(id) && num(t)) a.badges[id] = id in a.badges ? Math.min(a.badges[id], t) : t;
+  a.typed = Math.max(a.typed, b.typed);
   a.lastBackup = Math.max(a.lastBackup, b.lastBackup);
   return added;
 }
