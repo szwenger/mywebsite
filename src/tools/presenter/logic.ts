@@ -17,3 +17,7 @@ export function elapsedMs(banked: number, startedAt: number | null, now: number)
 export function clampPage(n: number, total: number): number {
   return Math.min(Math.max(1, n), Math.max(1, total));
 }
+
+/** Render scale that fits a page into the beamer window (device pixels), with the longest side capped at 4K. */
+export const beamerScale = (pageW: number, pageH: number, winW: number, winH: number, cap = 3840) =>
+  Math.min(winW / pageW, winH / pageH, cap / Math.max(pageW, pageH));

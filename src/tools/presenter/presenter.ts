@@ -1,6 +1,6 @@
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
-import { clampPage, elapsedMs, fmtTime, isOver } from './logic';
+import { beamerScale, clampPage, elapsedMs, fmtTime, isOver } from './logic';
 import { onFiles } from '../dom';
 
 // The worker is bundled into our own assets; nothing is loaded from a CDN.
@@ -9,7 +9,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 const root = document.querySelector<HTMLElement>('[data-presenter]');
 if (root) init(root);
 
-/** Page of the second window. It only shows what the presenter sends and forwards a few keys back. */
+/** Page of the second window. It shows what the presenter sends, forwards a few keys and reports its size in device pixels
+ *  (on open, resize, fullscreen and when moved to a screen with other scaling). */
 const BEAMER_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Beamer</title>
 <style>*{margin:0;padding:0;box-sizing:border-box}body{background:#000;display:flex;align-items:center;justify-content:center;height:100vh;overflow:hidden;cursor:none}
 #slide{width:100vw;height:100vh;object-fit:contain;display:block}#blank{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s}#blank.on{opacity:1}</style></head>
@@ -18,6 +19,10 @@ var me=location.origin;
 addEventListener('message',function(e){if(e.origin!==me)return;var d=e.data;
 if(d.type==='slide')document.getElementById('slide').src=d.src;
 if(d.type==='blank')document.getElementById('blank').className=d.on?'on':'';});
+function report(){if(window.opener)window.opener.postMessage({type:'size',w:Math.round(innerWidth*devicePixelRatio),h:Math.round(innerHeight*devicePixelRatio)},me);}
+function watchScale(){matchMedia('(resolution:'+devicePixelRatio+'dppx)').addEventListener('change',function(){report();watchScale();},{once:true});}
+var timer;addEventListener('resize',function(){clearTimeout(timer);timer=setTimeout(report,150);});
+watchScale();report();
 addEventListener('keydown',function(e){var k=e.key,o=window.opener;
 if(k==='f'||k==='F'){if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(function(){});else document.exitFullscreen();return;}
 if(!o)return;
@@ -55,6 +60,10 @@ function init(root: HTMLElement) {
   let total = 0;
   let gen = 0; // bumped on every redraw so a stale one stops
   let beamer: Window | null = null;
+  let beamerSize: { w: number; h: number } | null = null; // null until the window has reported in
+  let beamerUrl = '';
+  let beamerGen = 0;
+  let beamerTask: pdfjs.RenderTask | null = null;
   let blanked = false;
   const origin = location.origin;
 
@@ -124,25 +133,28 @@ function init(root: HTMLElement) {
 
   // ---- beamer window ----
   async function syncBeamer() {
-    if (!pdf || !beamer || beamer.closed) return;
+    if (!pdf || !beamer || beamer.closed || !beamerSize) return;
+    const token = ++beamerGen;
     const p = await pdf.getPage(page);
+    if (token !== beamerGen) return;
     const base = p.getViewport({ scale: 1 });
-    const view = p.getViewport({ scale: 1920 / base.width });
+    const view = p.getViewport({ scale: beamerScale(base.width, base.height, beamerSize.w, beamerSize.h) });
     const c = document.createElement('canvas');
-    c.width = Math.floor(view.width);
-    c.height = Math.floor(view.height);
-    await p.render({ canvas: c, viewport: view }).promise;
+    c.width = Math.round(view.width);
+    c.height = Math.round(view.height);
+    beamerTask?.cancel(); // an older slide must not arrive after this one
+    beamerTask = p.render({ canvas: c, viewport: view });
+    try { await beamerTask.promise; } catch (e) { if ((e as Error)?.name === 'RenderingCancelledException') return; throw e; }
     beamer.postMessage({ type: 'slide', src: c.toDataURL('image/jpeg', 0.92) }, origin);
   }
 
   function openBeamer() {
     if (beamer && !beamer.closed) { beamer.focus(); return; }
-    const url = URL.createObjectURL(new Blob([BEAMER_HTML], { type: 'text/html' }));
-    beamer = window.open(url, 'beamer', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
+    beamerUrl = URL.createObjectURL(new Blob([BEAMER_HTML], { type: 'text/html' }));
+    beamerSize = null;
+    beamer = window.open(beamerUrl, 'beamer', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
     if (!beamer) return fail(s.popup);
     errorEl.hidden = true;
-    // The page needs a moment to attach its listener, then gets the slide and the blank state.
-    setTimeout(() => { beamer?.postMessage({ type: 'blank', on: blanked }, origin); void syncBeamer(); URL.revokeObjectURL(url); }, 600);
   }
 
   function toggleBlank() {
@@ -191,6 +203,13 @@ function init(root: HTMLElement) {
     if (e.origin !== origin || e.source !== beamer) return;
     if (e.data?.type === 'nav') goTo(page + e.data.dir);
     if (e.data?.type === 'blank') toggleBlank();
+    if (e.data?.type === 'size' && e.data.w > 0 && e.data.h > 0) {
+      // The first report also means the window is ready for the slide and the blank state.
+      URL.revokeObjectURL(beamerUrl);
+      beamerSize = { w: e.data.w, h: e.data.h };
+      beamer?.postMessage({ type: 'blank', on: blanked }, origin);
+      syncBeamer().catch(() => fail(s.invalid));
+    }
   });
 
   document.addEventListener('keydown', (e) => {
