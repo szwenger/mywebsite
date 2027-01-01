@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fmtTime, isOver, elapsedMs, clampPage } from '../src/tools/presenter/logic.ts';
 
 test('fmtTime shows minutes and seconds, floors, and never goes negative', () => {
@@ -29,4 +30,10 @@ test('clampPage keeps a page number inside the document', () => {
   assert.equal(clampPage(11, 10), 10);
   assert.equal(clampPage(4, 10), 4);
   assert.equal(clampPage(3, 0), 1);
+});
+
+test('the beamer slide fills the window in both directions, so it also grows past its bitmap size', () => {
+  const src = readFileSync(new URL('../src/tools/presenter/presenter.ts', import.meta.url), 'utf8');
+  const rule = /#slide\{([^}]*)\}/.exec(src)?.[1] ?? '';
+  for (const d of ['width:100vw', 'height:100vh', 'object-fit:contain']) assert.ok(rule.split(';').includes(d), d);
 });

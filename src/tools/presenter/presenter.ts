@@ -12,7 +12,7 @@ if (root) init(root);
 /** Page of the second window. It only shows what the presenter sends and forwards a few keys back. */
 const BEAMER_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Beamer</title>
 <style>*{margin:0;padding:0;box-sizing:border-box}body{background:#000;display:flex;align-items:center;justify-content:center;height:100vh;overflow:hidden;cursor:none}
-#slide{max-width:100vw;max-height:100vh;display:block}#blank{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s}#blank.on{opacity:1}</style></head>
+#slide{width:100vw;height:100vh;object-fit:contain;display:block}#blank{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s}#blank.on{opacity:1}</style></head>
 <body><img id="slide" alt=""><div id="blank"></div><script>
 var me=location.origin;
 addEventListener('message',function(e){if(e.origin!==me)return;var d=e.data;
